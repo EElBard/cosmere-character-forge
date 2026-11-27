@@ -65,7 +65,7 @@ import { LevelUpModal } from './LevelUpModal';
 import { ShareModal } from './ShareModal';
 
 type MobileTab = 'overview' | 'skills' | 'powers' | 'gear' | 'story';
-type DuoRightTab = 'combat_skills' | 'powers' | 'talents_gear' | 'story';
+type SplitRightTab = 'combat_skills' | 'powers' | 'talents_gear' | 'story';
 
 const REALM_CONFIG: {
   realm: Realm;
@@ -126,9 +126,9 @@ export function LiveCharacterSheet({
   onUpdate?: (next: Character) => void;
   onCloneToRoster?: () => void;
 }) {
-  const { duoMode, pushRoll, openGlossaryAt } = useAppUi();
+  const { splitViewport, pushRoll, openGlossaryAt } = useAppUi();
   const [mobileTab, setMobileTab] = useState<MobileTab>('overview');
-  const [duoRightTab, setDuoRightTab] = useState<DuoRightTab>('combat_skills');
+  const [splitRightTab, setSplitRightTab] = useState<SplitRightTab>('combat_skills');
   const [levelUpOpen, setLevelUpOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -531,7 +531,7 @@ export function LiveCharacterSheet({
     character.medallions.length > 0;
 
   // ============================================================================
-  // REUSABLE SECTION BLOCKS (Composed cleanly for Desktop, Phone, & iPhone Duo)
+  // REUSABLE SECTION BLOCKS (Adaptive Desktop, Mobile & Split-Viewport Sheet)
   // ============================================================================
 
   const characterBannerBlock = (
@@ -1612,77 +1612,77 @@ export function LiveCharacterSheet({
   );
 
   // ============================================================================
-  // RENDER — iPhone Duo Split-Pane OR Adaptive Desktop + Mobile-Tabbed Sheet
+  // RENDER — Native Split-Viewport OR Adaptive Desktop + Mobile-Tabbed Sheet
   // ============================================================================
 
   return (
     <div
-      className={`container ${!duoMode ? 'has-mobile-nav sheet-mobile-scoped' : ''}`}
+      className={`container ${!splitViewport ? 'has-mobile-nav sheet-mobile-scoped' : ''}`}
       style={{ paddingBlock: '1.2rem 3rem' }}
     >
-      {duoMode ? (
-        /* iPHONE DUO / FOLDABLE DUAL-SCREEN SPLIT-PANE LAYOUT */
-        <div className="duo-workspace">
-          {/* LEFT SCREEN: Persistent Identity, Vitals, Defenses, Conditions */}
-          <div className="duo-pane-left stack-md">
+      {splitViewport ? (
+        /* NATIVE MULTI-SEGMENT SPLIT-VIEWPORT LAYOUT */
+        <div className="split-workspace">
+          {/* LEFT PANE: Persistent Identity, Vitals, Defenses, Conditions */}
+          <div className="split-pane-left stack-md">
             {characterBannerBlock}
             {vitalsAndDerivedBlock}
             {conditionsAndInjuriesBlock}
           </div>
 
-          {/* RIGHT SCREEN: Actionable Combat, Skills, Metallic Arts, Gear, Story */}
-          <div className="duo-pane-right stack-md">
-            <div className="duo-tab-strip" role="tablist" aria-label="Duo right pane sections">
+          {/* RIGHT PANE: Actionable Combat, Skills, Metallic Arts, Gear, Story */}
+          <div className="split-pane-right stack-md">
+            <div className="split-tab-strip" role="tablist" aria-label="Character sheet sections">
               <button
                 type="button"
                 role="tab"
-                className={`btn btn-sm ${duoRightTab === 'combat_skills' ? 'btn-primary' : ''}`}
-                onClick={() => setDuoRightTab('combat_skills')}
+                className={`btn btn-sm ${splitRightTab === 'combat_skills' ? 'btn-primary' : ''}`}
+                onClick={() => setSplitRightTab('combat_skills')}
               >
                 <Swords size={14} /> Skills &amp; Combat
               </button>
               <button
                 type="button"
                 role="tab"
-                className={`btn btn-sm ${duoRightTab === 'powers' ? 'btn-primary' : ''}`}
-                onClick={() => setDuoRightTab('powers')}
+                className={`btn btn-sm ${splitRightTab === 'powers' ? 'btn-primary' : ''}`}
+                onClick={() => setSplitRightTab('powers')}
               >
                 <Flame size={14} /> Metallic Arts
               </button>
               <button
                 type="button"
                 role="tab"
-                className={`btn btn-sm ${duoRightTab === 'talents_gear' ? 'btn-primary' : ''}`}
-                onClick={() => setDuoRightTab('talents_gear')}
+                className={`btn btn-sm ${splitRightTab === 'talents_gear' ? 'btn-primary' : ''}`}
+                onClick={() => setSplitRightTab('talents_gear')}
               >
                 <Backpack size={14} /> Talents &amp; Gear
               </button>
               <button
                 type="button"
                 role="tab"
-                className={`btn btn-sm ${duoRightTab === 'story' ? 'btn-primary' : ''}`}
-                onClick={() => setDuoRightTab('story')}
+                className={`btn btn-sm ${splitRightTab === 'story' ? 'btn-primary' : ''}`}
+                onClick={() => setSplitRightTab('story')}
               >
                 <ScrollText size={14} /> Story &amp; Notes
               </button>
             </div>
 
-            {duoRightTab === 'combat_skills' && (
+            {splitRightTab === 'combat_skills' && (
               <div className="stack-md">
                 <CombatTurnBar character={character} readOnly={readOnly} onUpdate={commit} />
                 {weaponsBlock}
                 {realmsGridBlock}
               </div>
             )}
-            {duoRightTab === 'powers' && powersBlock}
-            {duoRightTab === 'talents_gear' && talentsAndGearBlock}
-            {duoRightTab === 'story' && storyAndNotesBlock}
+            {splitRightTab === 'powers' && powersBlock}
+            {splitRightTab === 'talents_gear' && talentsAndGearBlock}
+            {splitRightTab === 'story' && storyAndNotesBlock}
           </div>
         </div>
       ) : (
-        /* STANDARD DESKTOP + PHONE PORTRAIT TABBED LAYOUT */
+        /* STANDARD DESKTOP + MOBILE PORTRAIT TABBED LAYOUT */
         <div className="stack-lg">
-          {/* Overview Tab (Always shown on Desktop; Tab 1 on Phone) */}
+          {/* Overview Tab (Always shown on Desktop; Tab 1 on Mobile) */}
           <div
             className="sheet-tab-section stack-md"
             data-mobile-visible={mobileTab === 'overview' ? 'true' : 'false'}
@@ -1728,8 +1728,8 @@ export function LiveCharacterSheet({
         </div>
       )}
 
-      {/* MOBILE BOTTOM NAVIGATION BAR (Phone Portrait < 768px, non-Duo) */}
-      {!duoMode && (
+      {/* MOBILE BOTTOM NAVIGATION BAR (Mobile Portrait < 768px) */}
+      {!splitViewport && (
         <nav className="mobile-sheet-nav no-print" aria-label="Mobile character sheet tabs">
           <button
             type="button"

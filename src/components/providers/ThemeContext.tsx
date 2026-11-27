@@ -8,8 +8,7 @@ export type ThemeMode = 'dark' | 'light';
 interface AppUiContextValue {
   theme: ThemeMode;
   toggleTheme: () => void;
-  duoMode: boolean;
-  toggleDuoMode: () => void;
+  splitViewport: boolean;
   glossaryOpen: boolean;
   setGlossaryOpen: (open: boolean) => void;
   glossaryInitialQuery: string;
@@ -33,7 +32,7 @@ export function AppUiProvider({
   clerkAvailable: boolean;
 }) {
   const [theme, setTheme] = useState<ThemeMode>('dark');
-  const [duoMode, setDuoMode] = useState<boolean>(false);
+  const [splitViewport, setSplitViewport] = useState<boolean>(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [glossaryInitialQuery, setGlossaryInitialQuery] = useState('');
   const [diceOpen, setDiceOpen] = useState(false);
@@ -45,25 +44,28 @@ export function AppUiProvider({
     const resolvedTheme: ThemeMode = savedTheme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', resolvedTheme);
 
-    const savedDuo = window.localStorage.getItem('cosmere_forge_duo');
-    const prefersDuo =
-      savedDuo === 'true' ||
-      (savedDuo === null &&
-        typeof window !== 'undefined' &&
-        Boolean(window.matchMedia?.('(horizontal-viewport-segments: 2)').matches));
+    const segMedia =
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(horizontal-viewport-segments: 2)')
+        : null;
 
-    if (prefersDuo) {
-      document.documentElement.setAttribute('data-duo', 'true');
-    }
+    const applySplit = (matches: boolean) => {
+      document.documentElement.setAttribute('data-split-viewport', matches ? 'true' : 'false');
+      if (active) setSplitViewport(matches);
+    };
 
     Promise.resolve().then(() => {
       if (!active) return;
       if (resolvedTheme !== 'dark') setTheme(resolvedTheme);
-      if (prefersDuo) setDuoMode(true);
+      if (segMedia?.matches) applySplit(true);
     });
+
+    const handleSegChange = (e: MediaQueryListEvent) => applySplit(e.matches);
+    segMedia?.addEventListener?.('change', handleSegChange);
 
     return () => {
       active = false;
+      segMedia?.removeEventListener?.('change', handleSegChange);
     };
   }, []);
 
@@ -72,15 +74,6 @@ export function AppUiProvider({
       const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
       window.localStorage.setItem('cosmere_forge_theme', next);
-      return next;
-    });
-  }, []);
-
-  const toggleDuoMode = useCallback(() => {
-    setDuoMode((prev) => {
-      const next = !prev;
-      document.documentElement.setAttribute('data-duo', next ? 'true' : 'false');
-      window.localStorage.setItem('cosmere_forge_duo', next ? 'true' : 'false');
       return next;
     });
   }, []);
@@ -106,8 +99,7 @@ export function AppUiProvider({
       value={{
         theme,
         toggleTheme,
-        duoMode,
-        toggleDuoMode,
+        splitViewport,
         glossaryOpen,
         setGlossaryOpen,
         glossaryInitialQuery,

@@ -18,8 +18,8 @@ A full-featured, beginner-friendly character builder and live tabletop play shee
   - Health, Temporary Health, Focus, Investiture, Deflect, Short/Long Rests, Conditions, Injuries, Goals, and Session Notes.
   - Fast Turn (2▶) / Slow Turn (3▶) & Reaction tracker + quick Combat Actions guide.
   - Built-in **Cosmere Dice & Plot Die Roller** (`d20`, stacking Advantage/Disadvantage, official 6-sided Plot Die with Complication `+2`/`+4`, Blank, and Opportunity `O`, Critical Hit/Graze damage calculation, and Agent `Opportunist` reroll).
-- **Multi-Device & iPhone Duo Optimized**:
-  - Phone Portrait bottom navigation bar (`safe-area-inset-bottom`), Desktop 3-Realm official sheet grid, and **Foldable / iPhone Duo Split-Pane Mode** (`@media (horizontal-viewport-segments: 2)` hinge detection + manual `Duo` header toggle).
+- **Responsive Multi-Device Design**:
+  - Cleanly adapts across desktop, tablet, mobile portrait (thumb-friendly bottom navigation with `safe-area-inset-bottom`), and native multi-segment displays (`@media (horizontal-viewport-segments: 2)`).
 - **Dual Theme**: Switch between **Luthadel Mists** (dark charcoal-slate & brass) and **Archivist's Copper** (warm book parchment light mode).
 - **Printable 2-Page PDF Export**: Both direct vector `.pdf` download (`jsPDF`) and a print-optimized `@media print` 2-page character sheet (`/character/[id]/print`).
 - **Shareable Read-Only Links**:

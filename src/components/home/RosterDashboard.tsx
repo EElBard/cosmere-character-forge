@@ -190,7 +190,7 @@ export function RosterDashboard() {
           <p className="hero-subtitle">
             Build any Mistborn RPG character from Level 1 to 20 with zero prior rules knowledge.
             Track Allomancy vials, Feruchemical metalminds, Plot Dice, and level-ups right at the
-            table — on desktop, phone, or iPhone Duo. No account required.
+            table — on desktop or mobile. No account required.
           </p>
           <div className="flex-row" style={{ gap: '0.65rem' }}>
             <Link href="/builder" id="hero-cta-create" className="btn btn-primary btn-lg">

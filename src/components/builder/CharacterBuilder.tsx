@@ -35,7 +35,7 @@ const BUILDER_STEPS = [
 export function CharacterBuilder() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { duoMode } = useAppUi();
+  const { splitViewport } = useAppUi();
 
   const [step, setStep] = useState(0);
   const [character, setCharacter] = useState<Character>(() =>
@@ -183,15 +183,15 @@ export function CharacterBuilder() {
         ))}
       </nav>
 
-      {/* Main Responsive Workspace (Standard Desktop Grid OR iPhone Duo Split-Pane!) */}
-      <div className={duoMode ? 'duo-workspace' : 'builder-grid'} style={{ marginTop: '0.75rem' }}>
-        {duoMode && (
-          <div className="duo-pane-left">
+      {/* Main Responsive Workspace (Desktop Grid or Native Split-Viewport Layout) */}
+      <div className={splitViewport ? 'split-workspace' : 'builder-grid'} style={{ marginTop: '0.75rem' }}>
+        {splitViewport && (
+          <div className="split-pane-left">
             <LiveSummaryPanel character={character} onJumpToStep={setStep} />
           </div>
         )}
 
-        <div className={duoMode ? 'duo-pane-right stack-lg' : 'stack-lg'}>
+        <div className={splitViewport ? 'split-pane-right stack-lg' : 'stack-lg'}>
           {renderStepContent()}
 
           {/* Bottom Step Navigation */}
@@ -241,7 +241,7 @@ export function CharacterBuilder() {
           </div>
         </div>
 
-        {!duoMode && (
+        {!splitViewport && (
           <div className="sticky-sidebar">
             <LiveSummaryPanel character={character} onJumpToStep={setStep} />
           </div>

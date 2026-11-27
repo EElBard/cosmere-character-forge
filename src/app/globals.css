@@ -2,7 +2,7 @@
    COSMERE CHARACTER FORGE — BESPOKE VANILLA CSS DESIGN SYSTEM
    Dual Theme: "Luthadel Mists" (Dark Slate & Burnished Brass)
              & "Archivist's Copper" (Warm Book Parchment & Iron Ink)
-   Responsive: Phone Portrait • Foldable / iPhone Duo Split-Pane • Desktop • Print
+   Responsive: Mobile Portrait • Adaptive Split-Pane • Desktop • Print
    ============================================================================ */
 
 :root,
@@ -801,22 +801,22 @@ button {
 }
 
 /* ============================================================================
-   FOLDABLE / iPHONE DUO SPLIT-PANE MODE (Hinge-Aware & Dual-Column)
-   Activates automatically on CSS viewport-segments: 2 OR manual Duo Toggle!
+   ADAPTIVE SPLIT-VIEWPORT LAYOUT (Native Multi-Segment Display Support)
+   Activates automatically when CSS horizontal-viewport-segments: 2 matches
    ============================================================================ */
 
-.duo-workspace {
+.split-workspace {
   display: block;
 }
 
-[data-duo='true'] .duo-workspace {
+[data-split-viewport='true'] .split-workspace {
   display: grid;
   grid-template-columns: minmax(300px, 44%) minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
 }
 
-[data-duo='true'] .duo-pane-left {
+[data-split-viewport='true'] .split-pane-left {
   position: sticky;
   top: 72px;
   max-height: calc(100dvh - 88px);
@@ -825,16 +825,16 @@ button {
   border-right: 1px solid var(--border-strong);
 }
 
-[data-duo='true'] .duo-pane-right {
+[data-split-viewport='true'] .split-pane-right {
   min-width: 0;
   max-height: calc(100dvh - 88px);
   overflow-y: auto;
   padding-left: 0.25rem;
 }
 
-/* Native Dual-Screen / Foldable Hinge Detection (iPhone Duo / Surface Duo / Foldables) */
+/* Native CSS Viewport Segments API for multi-segment / hinged displays */
 @media (horizontal-viewport-segments: 2) {
-  .duo-workspace {
+  .split-workspace {
     display: grid;
     grid-template-columns:
       env(viewport-segment-width 0 0, 48%)
@@ -845,8 +845,8 @@ button {
     align-items: start;
   }
 
-  .duo-pane-left,
-  .duo-pane-right {
+  .split-pane-left,
+  .split-pane-right {
     max-height: calc(100dvh - 76px);
     overflow-y: auto;
     padding-inline: 0.5rem;
@@ -862,18 +862,18 @@ button {
   }
 }
 
-/* On narrow phones (< 640px), stack Duo panes cleanly if manually toggled */
+/* On narrow screens (< 640px), stack panes cleanly */
 @media (max-width: 639px) {
-  [data-duo='true'] .duo-workspace {
+  [data-split-viewport='true'] .split-workspace {
     grid-template-columns: 1fr;
   }
-  [data-duo='true'] .duo-pane-left {
+  [data-split-viewport='true'] .split-pane-left {
     position: static;
     max-height: none;
     border-right: 0;
     padding-right: 0;
   }
-  [data-duo='true'] .duo-pane-right {
+  [data-split-viewport='true'] .split-pane-right {
     max-height: none;
   }
 }
@@ -1178,15 +1178,15 @@ button {
   margin: 0.65rem 0;
 }
 
-/* Mobile Sheet Tab Visibility (Phone Portrait < 768px, non-Duo) */
+/* Mobile Sheet Tab Visibility (Mobile Portrait < 768px) */
 @media (max-width: 767px) {
   .sheet-mobile-scoped .sheet-tab-section[data-mobile-visible='false'] {
     display: none;
   }
 }
 
-/* Duo Mode Inner Section Tabs */
-.duo-tab-strip {
+/* Split-Viewport Inner Section Tabs */
+.split-tab-strip {
   display: flex;
   gap: 0.35rem;
   flex-wrap: wrap;

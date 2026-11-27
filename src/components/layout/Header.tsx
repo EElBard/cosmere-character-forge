@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BookOpen,
-  Columns2,
   Moon,
   Plus,
   Sun,
@@ -36,8 +35,7 @@ function ClerkHeaderAuth() {
 
 export function Header() {
   const pathname = usePathname();
-  const { theme, toggleTheme, duoMode, toggleDuoMode, openGlossaryAt, clerkAvailable } =
-    useAppUi();
+  const { theme, toggleTheme, openGlossaryAt, clerkAvailable } = useAppUi();
 
   return (
     <header className="site-header no-print">
@@ -82,17 +80,6 @@ export function Header() {
           >
             <BookOpen size={15} />
             <span className="hide-on-mobile">Rules Guide</span>
-          </button>
-
-          <button
-            type="button"
-            id="btn-toggle-duo"
-            className={`btn btn-ghost btn-sm ${duoMode ? 'btn-active' : ''}`}
-            onClick={toggleDuoMode}
-            title="Toggle Duo Split-Pane Mode (optimized for iPhone Duo & Foldables)"
-          >
-            <Columns2 size={15} />
-            <span className="hide-on-mobile">Duo</span>
           </button>
 
           <button
