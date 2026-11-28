@@ -1,6 +1,6 @@
 export interface GlossaryEntry {
   term: string;
-  category: 'core' | 'combat' | 'mistborn' | 'character';
+  category: 'core' | 'combat' | 'mistborn' | 'stormlight' | 'character';
   short: string;
   detail: string;
 }
@@ -130,6 +130,48 @@ export const COSMERE_GLOSSARY: GlossaryEntry[] = [
     category: 'character',
     short: 'Your character’s heart, flaw, and active story milestones that unlock rewards.',
     detail:
-      'Purpose is what drives you forward; Obstacle is the flaw holding you back; Goals are concrete quests tracked in steps (like mastering a metal, building a crew hideout, or uncovering a conspiracy).',
+      'Purpose is what drives you forward; Obstacle is the flaw holding you back; Goals are concrete quests tracked in steps (like mastering a metal, speaking Radiant Ideals, or uncovering a conspiracy).',
+  },
+  {
+    term: 'Stormlight & Spheres (Roshar)',
+    category: 'stormlight',
+    short: 'Glowing gemstone coins recharged by Highstorms that fuel Surgebinding and Fabrials.',
+    detail:
+      'On Roshar, money and magic are the same thing: glass spheres housing diamond, garnet, ruby, amethyst, or emerald gems (measured in Chips, Marks, and Broams). Knights Radiant inhale Stormlight (▶ Breathe Stormlight) from infused spheres to refill their Investiture pool.',
+  },
+  {
+    term: 'Knights Radiant & Ideals',
+    category: 'stormlight',
+    short: 'Nine playable Radiant Orders powered by a Nahel spren bond and sworn moral Oaths.',
+    detail:
+      'Characters typically begin a Radiant Path at Level 2+ (or plan ahead at Level 1, especially with the Prisoner kit). Speaking the 1st Ideal unlocks Stormlight breathing, Enhance, and Regenerate; the 2nd Ideal unlocks your Order’s two Surges; the 3rd Ideal grants a living morphable Shardblade; and the 4th Ideal grants living Shardplate!',
+  },
+  {
+    term: 'Surgebinding & the 10 Surges',
+    category: 'stormlight',
+    short: 'Ten fundamental magical skills — each Radiant Order masters two Surges.',
+    detail:
+      'Each Surge acts like a skill tied to a specific attribute: Tension (STR), Abrasion (SPD), Division (INT), Transportation (INT), Cohesion (WIL), Transformation (WIL), Gravitation (AWA), Progression (AWA), Adhesion (PRE), and Illumination (PRE).',
+  },
+  {
+    term: 'Shardblades & Shardplate',
+    category: 'stormlight',
+    short: 'Legendary soul-severing blades (2d8 spirit) and living/gem-powered armor (Deflect 5, +2 STR/SPD).',
+    detail:
+      'Deadeye Shards are priceless relics won by Duelists and Shardbearers (taking 10 heartbeats to summon a Deadeye Blade). Radiant Shards bond directly to your spren at the 3rd and 4th Ideals — summoning instantly and reshaping into any weapon or protecting allies!',
+  },
+  {
+    term: 'Singers & Changing Forms',
+    category: 'stormlight',
+    short: 'Roshar’s native people who hear the Rhythms and bond spren during a Highstorm to change Forms.',
+    detail:
+      'Singer characters start with Change Form and unlock forms like Warform (+1 STR, Deflect 1 carapace), Nimbleform (+1 SPD), Workform (+1 WIL, ignore Exhaustion), Scholarform (+1 INT), Envoyform (all languages), and Regals / Forms of Power (Direform, Stormform, Nightform).',
+  },
+  {
+    term: 'Fabrials & Shadesmar',
+    category: 'stormlight',
+    short: 'Spren-powered Roshar inventions (Spanreeds, Painrials, Soulcasters) and the Cognitive Realm.',
+    detail:
+      'Artifabrians craft Fabrials using trapped spren and infused gemstones. Shadesmar is the mirrored Cognitive Realm of dark glass beads and glowing spren cities — accessed via the Surge of Transportation or Oathgates.',
   },
 ];

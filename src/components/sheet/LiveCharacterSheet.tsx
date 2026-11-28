@@ -42,25 +42,31 @@ import {
   computeDerivedStats,
   getSkillModifier,
   KANDRA_BLESSINGS,
+  SINGER_FORMS,
 } from '@/rules/core/rules';
 import {
   ALL_SKILLS_MAP,
   INVESTED_SKILLS,
   SKILLS_BY_REALM,
+  SURGE_SKILLS,
 } from '@/rules/core/skills';
 import { COSMERE_CONDITIONS } from '@/rules/core/conditions';
-import {
-  MISTBORN_ANCESTRIES,
-  MISTBORN_HEROIC_PATHS,
-  MISTBORN_METALBORN_PATHS,
-  TALENTS_MAP,
-} from '@/rules/settings/mistborn';
 import { METALS_MAP } from '@/rules/settings/mistborn/metals';
+import { RADIANT_ORDERS_MAP, SURGES_MAP } from '@/rules/settings/stormlight';
+import {
+  getAncestryName,
+  getEraLabel,
+  getSetting,
+  getStartingPathLabel,
+  getTalentById,
+  getUnlockedSurgesForCharacter,
+} from '@/rules/settings/registry';
 import { rollCosmereTest, rollRecoveryDie } from '@/lib/dice';
 import { downloadCharacterPdf } from '@/lib/pdfExport';
 import { useAppUi } from '@/components/providers/ThemeContext';
 import { CombatTurnBar } from './CombatTurnBar';
 import { MetallicArtsConsole } from './MetallicArtsConsole';
+import { StormlightPowersConsole } from './StormlightPowersConsole';
 import { LevelUpModal } from './LevelUpModal';
 import { ShareModal } from './ShareModal';
 
@@ -146,22 +152,19 @@ export function LiveCharacterSheet({
   const [expandedTalentId, setExpandedTalentId] = useState<string | null>(null);
 
   const stats = useMemo(() => computeDerivedStats(character), [character]);
-
-  const ancestryName =
-    MISTBORN_ANCESTRIES.find((a) => a.id === character.ancestryId)?.name ?? 'Human';
-  const startingPathName =
-    MISTBORN_HEROIC_PATHS.find((p) => p.id === character.startingPathId)?.name ??
-    MISTBORN_METALBORN_PATHS.find((p) => p.id === character.startingPathId)?.name ??
-    character.startingPathId;
-  const metalbornName = character.metalbornPathId
-    ? MISTBORN_METALBORN_PATHS.find((p) => p.id === character.metalbornPathId)?.name
+  const isStormlight = character.settingId === 'stormlight';
+  const setting = getSetting(character.settingId);
+  const ancestryName = getAncestryName(character);
+  const pathDisplay = getStartingPathLabel(character);
+  const eraLabel = getEraLabel(character);
+  const unlockedSurges = useMemo(() => getUnlockedSurgesForCharacter(character), [character]);
+  const radiantOrder = character.radiantOrderId
+    ? RADIANT_ORDERS_MAP[character.radiantOrderId]
     : null;
-  const eraLabel =
-    character.era === 'era1'
-      ? 'Era 1: Final Empire'
-      : character.era === 'era2'
-      ? 'Era 2: Elendel Basin'
-      : 'Open Scadrial';
+  const activeSingerForm =
+    character.ancestryId === 'singer' && character.singerForm
+      ? SINGER_FORMS[character.singerForm]
+      : null;
 
   const commit = (next: Character) => {
     if (readOnly || !onUpdate) return;
@@ -521,14 +524,24 @@ export function LiveCharacterSheet({
   const showInvestiture =
     stats.hasInvestiture ||
     character.allomanticMetals.length > 0 ||
-    character.feruchemicalMetals.length > 0;
+    character.feruchemicalMetals.length > 0 ||
+    Boolean(character.radiantOrderId) ||
+    Boolean(activeSingerForm?.grantsInvestiture);
 
-  const hasPowersSection =
+  const hasMistbornPowers =
     character.allomanticMetals.length > 0 ||
     character.feruchemicalMetals.length > 0 ||
     character.ancestryId === 'kandra' ||
     character.hemalurgicSpikes.length > 0 ||
     character.medallions.length > 0;
+
+  const hasStormlightPowers =
+    Boolean(character.radiantOrderId) ||
+    unlockedSurges.length > 0 ||
+    character.ancestryId === 'singer' ||
+    Boolean(character.shardblade?.owned) ||
+    Boolean(character.shardplate?.owned) ||
+    (character.fabrials?.length ?? 0) > 0;
 
   // ============================================================================
   // REUSABLE SECTION BLOCKS (Adaptive Desktop, Mobile & Split-Viewport Sheet)
@@ -540,22 +553,19 @@ export function LiveCharacterSheet({
         <div className="stack-xs">
           <div className="flex-row" style={{ gap: '0.45rem' }}>
             <h1 style={{ fontSize: 'clamp(1.35rem, 2.8vw, 1.95rem)' }}>
-              {character.name || 'Unnamed Scadrian Hero'}
+              {character.name || (isStormlight ? 'Unnamed Rosharan Hero' : 'Unnamed Scadrian Hero')}
             </h1>
             <span className="tag tag-brass font-mono">
               Lv {character.level} • Tier {stats.tier}
+            </span>
+            <span className={`tag ${isStormlight ? 'tag-cognitive' : 'tag-physical'}`}>
+              {setting.worldName}
             </span>
             {readOnly && <span className="tag">Shared Read-Only View</span>}
           </div>
 
           <p className="text-sm text-secondary">
-            <strong>{ancestryName}</strong> •{' '}
-            <strong>
-              {metalbornName && metalbornName !== startingPathName
-                ? `${startingPathName} / ${metalbornName}`
-                : startingPathName}
-            </strong>{' '}
-            • {eraLabel}
+            <strong>{ancestryName}</strong> • <strong>{pathDisplay}</strong> • {eraLabel}
             {character.pronouns ? ` • (${character.pronouns})` : ''}
             {character.playerName ? ` • Player: ${character.playerName}` : ''}
           </p>
@@ -564,8 +574,51 @@ export function LiveCharacterSheet({
             <p className="text-xs text-muted">{character.concept}</p>
           )}
 
-          {(character.allomanticMetals.length > 0 || character.feruchemicalMetals.length > 0) && (
+          {/* Setting Power Badges */}
+          {(character.allomanticMetals.length > 0 ||
+            character.feruchemicalMetals.length > 0 ||
+            radiantOrder ||
+            unlockedSurges.length > 0 ||
+            activeSingerForm ||
+            character.shardblade?.owned ||
+            character.shardplate?.owned) && (
             <div className="flex-row" style={{ gap: '0.35rem', paddingTop: '0.15rem' }}>
+              {radiantOrder && (
+                <span className="tag tag-spiritual">
+                  <Sparkles size={11} /> {radiantOrder.name.replace(' (GM-Approved)', '')} •{' '}
+                  {character.radiantIdeal ? `Ideal ${character.radiantIdeal}` : 'Aspirant'}
+                  {character.enlightenedSpren ? ' (Enlightened)' : ''}
+                </span>
+              )}
+              {unlockedSurges.map((sId) => (
+                <span key={`surge_${sId}`} className="tag tag-cognitive">
+                  {SURGES_MAP[sId]?.name ?? sId}
+                </span>
+              ))}
+              {activeSingerForm && (
+                <span className="tag tag-brass">
+                  Form: {activeSingerForm.name}
+                  {activeSingerForm.carapaceDeflect > 0
+                    ? ` (Deflect ${activeSingerForm.carapaceDeflect})`
+                    : ''}
+                </span>
+              )}
+              {(character.shardblade?.owned || (character.radiantIdeal ?? 0) >= 3) && (
+                <span className="tag tag-physical">
+                  <Swords size={11} />{' '}
+                  {character.shardblade?.type === 'radiant' || (character.radiantIdeal ?? 0) >= 3
+                    ? 'Radiant Shardblade'
+                    : 'Deadeye Shardblade'}
+                </span>
+              )}
+              {(character.shardplate?.owned || (character.radiantIdeal ?? 0) >= 4) && (
+                <span className="tag tag-physical">
+                  <Shield size={11} />{' '}
+                  {character.shardplate?.type === 'radiant' || (character.radiantIdeal ?? 0) >= 4
+                    ? 'Radiant Shardplate'
+                    : 'Deadeye Shardplate'}
+                </span>
+              )}
               {character.allomanticMetals.map((m) => (
                 <span key={`a_${m}`} className="tag tag-physical">
                   <Flame size={11} /> {METALS_MAP[m]?.name ?? m} ({METALS_MAP[m]?.mistingName})
@@ -841,6 +894,21 @@ export function LiveCharacterSheet({
               {KANDRA_BLESSINGS[character.kandraBlessing].name}
             </span>
           )}
+          {activeSingerForm && (
+            <span className="tag tag-brass">
+              Singer: {activeSingerForm.name}
+            </span>
+          )}
+          {radiantOrder && (
+            <span className="tag tag-spiritual">
+              Spren: {character.sprenName || radiantOrder.sprenType}
+            </span>
+          )}
+          {isStormlight && (character.live.infusedSpheres ?? 0) > 0 && (
+            <span className="tag tag-cognitive">
+              Infused Spheres: <strong className="font-mono">{character.live.infusedSpheres}</strong>
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -924,6 +992,16 @@ export function LiveCharacterSheet({
             }
             if (character.feruchemicalMetals.length > 0 || (character.skills.feruchemy ?? 0) > 0) {
               skills.push(INVESTED_SKILLS.feruchemy);
+            }
+          }
+          for (const sId of unlockedSurges) {
+            const surgeSkill = SURGE_SKILLS[sId];
+            if (
+              surgeSkill &&
+              surgeSkill.realm === rc.realm &&
+              !skills.some((s) => s.id === surgeSkill.id)
+            ) {
+              skills.push(surgeSkill);
             }
           }
 
@@ -1253,21 +1331,33 @@ export function LiveCharacterSheet({
     </section>
   );
 
-  const powersBlock = hasPowersSection ? (
-    <MetallicArtsConsole character={character} readOnly={readOnly} onUpdate={commit} />
-  ) : (
-    <section className="panel stack-xs">
-      <div className="flex-row">
-        <Sparkles size={16} className="text-brass" />
-        <h3 style={{ fontSize: '1rem' }}>Heroic Path Specialist (Non-Metalborn)</h3>
+  const powersBlock =
+    hasStormlightPowers || hasMistbornPowers ? (
+      <div className="stack-md">
+        {hasStormlightPowers && (
+          <StormlightPowersConsole character={character} readOnly={readOnly} onUpdate={commit} />
+        )}
+        {hasMistbornPowers && (
+          <MetallicArtsConsole character={character} readOnly={readOnly} onUpdate={commit} />
+        )}
       </div>
-      <p className="text-sm text-secondary">
-        {character.name || 'This hero'} relies on grit, training, and Heroic Path talents rather than
-        innate Allomancy or Feruchemy. If you later acquire an unkeyed Southern Scadrian Medallion or
-        Hemalurgic Spike during a campaign, you can add it in the Builder and track it right here.
-      </p>
-    </section>
-  );
+    ) : (
+      <section className="panel stack-xs">
+        <div className="flex-row">
+          <Sparkles size={16} className="text-brass" />
+          <h3 style={{ fontSize: '1rem' }}>
+            {isStormlight
+              ? 'Heroic Path Specialist (Non-Radiant)'
+              : 'Heroic Path Specialist (Non-Metalborn)'}
+          </h3>
+        </div>
+        <p className="text-sm text-secondary">
+          {isStormlight
+            ? `${character.name || 'This hero'} relies on grit, steel, and Heroic Path talents rather than Surgebinding. If you later speak the First Ideal with a spren, claim a Deadeye Shardblade or Shardplate, or acquire Fabrials during play, you can add them in the Builder or during Level-Up and track them right here.`
+            : `${character.name || 'This hero'} relies on grit, training, and Heroic Path talents rather than innate Allomancy or Feruchemy. If you later acquire an unkeyed Southern Scadrian Medallion or Hemalurgic Spike during a campaign, you can add it in the Builder and track it right here.`}
+        </p>
+      </section>
+    );
 
   const talentsAndGearBlock = (
     <div className="stack-md">
@@ -1285,7 +1375,7 @@ export function LiveCharacterSheet({
 
         <div className="grid-2">
           {character.talents.map((tId) => {
-            const def = TALENTS_MAP[tId];
+            const def = getTalentById(tId, character.settingId);
             if (!def) return null;
             const expanded = expandedTalentId === tId;
             return (
@@ -1355,7 +1445,7 @@ export function LiveCharacterSheet({
           <div className="flex-row" style={{ gap: '0.5rem' }}>
             <div className="panel-recessed flex-row" style={{ padding: '0.3rem 0.6rem', gap: '0.4rem' }}>
               <Coins size={13} className="text-brass" />
-              <span className="text-xs">Boxings:</span>
+              <span className="text-xs">{setting.currencyPrimary}:</span>
               {!readOnly && (
                 <button type="button" className="stepper-btn" style={{ minWidth: 22, minHeight: 22 }} onClick={() => adjustCurrency('primary', -1)}>
                   −
@@ -1369,7 +1459,7 @@ export function LiveCharacterSheet({
               )}
             </div>
             <div className="panel-recessed flex-row" style={{ padding: '0.3rem 0.6rem', gap: '0.4rem' }}>
-              <span className="text-xs">Clips:</span>
+              <span className="text-xs">{setting.currencySecondary}:</span>
               {!readOnly && (
                 <button type="button" className="stepper-btn" style={{ minWidth: 22, minHeight: 22 }} onClick={() => adjustCurrency('secondary', -1)}>
                   −
@@ -1456,7 +1546,11 @@ export function LiveCharacterSheet({
               type="text"
               className="input"
               style={{ flex: 1, minHeight: 34, fontSize: '0.84rem' }}
-              placeholder="Quick-add gear item (e.g., Pouch of Boxing Coins, Rope, Lockpicks)..."
+              placeholder={
+                isStormlight
+                  ? 'Quick-add gear item (e.g., Sphere Pouch, Chull-Hide Waterskin, Spanreed)...'
+                  : 'Quick-add gear item (e.g., Pouch of Boxing Coins, Rope, Lockpicks)...'
+              }
               value={newItemName}
               onChange={(e) => setNewItemName(e.target.value)}
               onKeyDown={(e) => {
@@ -1491,7 +1585,9 @@ export function LiveCharacterSheet({
         <div className="flex-between">
           <div className="flex-row">
             <Target size={16} className="text-brass" />
-            <h3 style={{ fontSize: '1.05rem' }}>Character &amp; Metalborn Goals</h3>
+            <h3 style={{ fontSize: '1.05rem' }}>
+              {isStormlight ? 'Character & Radiant Goals' : 'Character & Metalborn Goals'}
+            </h3>
           </div>
           <span className="text-xs text-muted">Tap pips as you complete milestones</span>
         </div>
@@ -1562,7 +1658,7 @@ export function LiveCharacterSheet({
             )}
             {character.connections && (
               <div className="panel-recessed stack-xs">
-                <span className="field-label" style={{ marginBottom: 0 }}>Connections &amp; Crew</span>
+                <span className="field-label" style={{ marginBottom: 0 }}>Connections &amp; Allies</span>
                 <p className="text-xs text-secondary">{character.connections}</p>
               </div>
             )}
@@ -1577,7 +1673,11 @@ export function LiveCharacterSheet({
             id="sheet-session-notes"
             className="textarea"
             readOnly={readOnly}
-            placeholder="Jot down clues, NPC names, heist plans, or mistborn mysteries during play..."
+            placeholder={
+              isStormlight
+                ? 'Jot down Radiant oaths, spren notes, NPC names, or highstorm battle plans during play...'
+                : 'Jot down clues, NPC names, heist plans, or mistborn mysteries during play...'
+            }
             value={character.sessionNotes}
             onChange={(e) => commit({ ...character, sessionNotes: e.target.value })}
           />
@@ -1598,7 +1698,9 @@ export function LiveCharacterSheet({
                   ? `, Skills: ${entry.skillsIncreased.map((s) => `${s.skill} +${s.amount}`).join(', ')}`
                   : ''}
                 {entry.talentsGained.length > 0
-                  ? `, Talents: ${entry.talentsGained.map((id) => TALENTS_MAP[id]?.name ?? id).join(', ')}`
+                  ? `, Talents: ${entry.talentsGained
+                      .map((id) => getTalentById(id, character.settingId)?.name ?? id)
+                      .join(', ')}`
                   : ''}
               </div>
               <span className="text-muted font-mono">
@@ -1630,7 +1732,7 @@ export function LiveCharacterSheet({
             {conditionsAndInjuriesBlock}
           </div>
 
-          {/* RIGHT PANE: Actionable Combat, Skills, Metallic Arts, Gear, Story */}
+          {/* RIGHT PANE: Actionable Combat, Skills, Powers, Gear, Story */}
           <div className="split-pane-right stack-md">
             <div className="split-tab-strip" role="tablist" aria-label="Character sheet sections">
               <button
@@ -1647,7 +1749,8 @@ export function LiveCharacterSheet({
                 className={`btn btn-sm ${splitRightTab === 'powers' ? 'btn-primary' : ''}`}
                 onClick={() => setSplitRightTab('powers')}
               >
-                <Flame size={14} /> Metallic Arts
+                {isStormlight ? <Sparkles size={14} /> : <Flame size={14} />}{' '}
+                {isStormlight ? 'Surges & Shards' : 'Metallic Arts'}
               </button>
               <button
                 type="button"
@@ -1702,7 +1805,7 @@ export function LiveCharacterSheet({
             {weaponsBlock}
           </div>
 
-          {/* Metallic Arts / Kandra Powers Tab */}
+          {/* Invested Powers Tab */}
           <div
             className="sheet-tab-section stack-md"
             data-mobile-visible={mobileTab === 'powers' ? 'true' : 'false'}
@@ -1755,8 +1858,8 @@ export function LiveCharacterSheet({
             data-active={mobileTab === 'powers' ? 'true' : 'false'}
             onClick={() => setMobileTab('powers')}
           >
-            <Flame size={18} />
-            <span>Metals</span>
+            {isStormlight ? <Sparkles size={18} /> : <Flame size={18} />}
+            <span>{isStormlight ? 'Surges' : 'Metals'}</span>
           </button>
           <button
             type="button"

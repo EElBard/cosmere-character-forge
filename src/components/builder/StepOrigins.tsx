@@ -2,9 +2,35 @@
 
 import React, { useState } from 'react';
 import { BookOpen, Plus, Shield, Sparkles, UserCheck } from 'lucide-react';
-import type { Character, KandraBlessingId } from '@/rules/core/types';
-import { KANDRA_BLESSINGS } from '@/rules/core/rules';
-import { MISTBORN_ANCESTRIES, MISTBORN_CULTURES } from '@/rules/settings/mistborn';
+import type { Character, KandraBlessingId, SingerFormId } from '@/rules/core/types';
+import { KANDRA_BLESSINGS, SINGER_FORMS } from '@/rules/core/rules';
+import { getSetting } from '@/rules/settings/registry';
+
+const STARTING_SINGER_GROUPS: {
+  talentId: string;
+  label: string;
+  forms: SingerFormId[];
+  desc: string;
+}[] = [
+  {
+    talentId: 'singer_forms_of_resolve',
+    label: 'Forms of Resolve (Warform & Workform)',
+    forms: ['warform', 'workform'],
+    desc: 'Warform (+1 STR, Deflect 1 carapace, chasm leaps) & Workform (+1 WIL, ignore Exhaustion).',
+  },
+  {
+    talentId: 'singer_forms_of_finesse',
+    label: 'Forms of Finesse (Nimbleform & Artform)',
+    forms: ['nimbleform', 'artform'],
+    desc: 'Nimbleform (+1 SPD, stealthy agility) & Artform (+1 AWA, inspired crafting & artistry).',
+  },
+  {
+    talentId: 'singer_forms_of_wisdom',
+    label: 'Forms of Wisdom (Scholarform & Mediationform)',
+    forms: ['scholarform', 'mediationform'],
+    desc: 'Scholarform (+1 INT, Lore & study) & Mediationform (+1 PRE, calm diplomatic insight).',
+  },
+];
 
 export function StepOrigins({
   character,
@@ -13,20 +39,34 @@ export function StepOrigins({
   character: Character;
   onChange: (next: Character) => void;
 }) {
+  const setting = getSetting(character.settingId);
+  const isStormlight = setting.id === 'stormlight';
   const [showAllEras, setShowAllEras] = useState(character.era === 'custom');
   const [customCulture, setCustomCulture] = useState('');
 
   const selectAncestry = (ancestryId: string) => {
     const nextTalents = character.talents.filter(
-      (t) => t !== 'natural_form' && t !== 'kandra_disguise' && t !== 'koloss_stamina'
+      (t) =>
+        t !== 'natural_form' &&
+        t !== 'kandra_disguise' &&
+        t !== 'koloss_stamina' &&
+        t !== 'change_form'
     );
     if (ancestryId === 'kandra') {
       nextTalents.push('natural_form', 'kandra_disguise');
     } else if (ancestryId === 'koloss_blooded') {
       nextTalents.push('koloss_stamina');
+    } else if (ancestryId === 'singer') {
+      nextTalents.push('change_form');
+      if (
+        !nextTalents.includes('singer_forms_of_resolve') &&
+        !nextTalents.includes('singer_forms_of_finesse') &&
+        !nextTalents.includes('singer_forms_of_wisdom')
+      ) {
+        nextTalents.push('singer_forms_of_resolve');
+      }
     }
 
-    // Kandra cannot have Metalborn paths; switch to Agent if they had one
     let nextStartPath = character.startingPathId;
     let nextMetalborn = character.metalbornPathId;
     let nextAllo = character.allomanticMetals;
@@ -40,7 +80,6 @@ export function StepOrigins({
         nextAllo = [];
         nextFeru = [];
       }
-      // Trim attributes cleanly to 6 points focused on INT/WIL/PRE if coming from 12
       const total = Object.values(nextAttrs).reduce((a, b) => a + b, 0);
       if (total > 6) {
         nextAttrs.strength = 0;
@@ -51,7 +90,6 @@ export function StepOrigins({
         nextAttrs.presence = 2;
       }
     } else if (character.ancestryId === 'kandra') {
-      // Switching away from Kandra back to 12-point ancestry
       nextAttrs.strength = 2;
       nextAttrs.speed = 2;
       nextAttrs.intellect = 2;
@@ -75,12 +113,44 @@ export function StepOrigins({
               bodyAwareness: 1,
             }
           : undefined,
+      singerForm: ancestryId === 'singer' ? character.singerForm || 'warform' : undefined,
+      knownSingerForms:
+        ancestryId === 'singer'
+          ? character.knownSingerForms?.length
+            ? character.knownSingerForms
+            : ['dullform', 'mateform', 'warform', 'workform']
+          : undefined,
       startingPathId: nextStartPath,
       metalbornPathId: nextMetalborn,
       allomanticMetals: nextAllo,
       feruchemicalMetals: nextFeru,
       attributes: nextAttrs,
       talents: Array.from(new Set(nextTalents)),
+    });
+  };
+
+  const selectSingerFormGroup = (group: (typeof STARTING_SINGER_GROUPS)[number]) => {
+    const cleaned = character.talents.filter(
+      (t) =>
+        t !== 'singer_forms_of_resolve' &&
+        t !== 'singer_forms_of_finesse' &&
+        t !== 'singer_forms_of_wisdom'
+    );
+    cleaned.push(group.talentId);
+    const known: SingerFormId[] = Array.from(
+      new Set<SingerFormId>([
+        'dullform',
+        'mateform',
+        ...group.forms,
+        ...(character.level >= 3 ? (['envoyform'] as SingerFormId[]) : []),
+        ...(character.level >= 6 ? (['direform', 'stormform', 'nightform'] as SingerFormId[]) : []),
+      ])
+    );
+    onChange({
+      ...character,
+      talents: Array.from(new Set(cleaned)),
+      knownSingerForms: known,
+      singerForm: group.forms[0],
     });
   };
 
@@ -110,7 +180,7 @@ export function StepOrigins({
     setCustomCulture('');
   };
 
-  const visibleCultures = MISTBORN_CULTURES.filter(
+  const visibleCultures = setting.cultures.filter(
     (c) => showAllEras || character.era === 'custom' || c.eras.includes(character.era)
   );
 
@@ -121,10 +191,9 @@ export function StepOrigins({
         <div className="stack-xs">
           <strong>Ancestry = Your Species • Cultures = Where You Grew Up</strong>
           <p className="text-sm text-secondary">
-            In the Cosmere RPG, your Ancestry gives special innate traits (Humans gain extra Heroic
-            Talents; Kandra shapeshift with Blessings; Koloss-Blooded have towering Strength). Your{' '}
-            <strong>2 Cultural Expertises</strong> tell the table what languages you speak and which
-            communities you know like the back of your hand.
+            {isStormlight
+              ? 'On Roshar, Humans begin with a bonus Heroic Talent at Level 1, while Singers attune the Rhythms and bond spren during Highstorms to Change Form (Warform, Nimbleform, Scholarform, and more). Pick 2 Cultural Expertises for the languages and kingdoms you know.'
+              : 'In the Cosmere RPG, your Ancestry gives special innate traits (Humans gain extra Heroic Talents; Kandra shapeshift with Blessings; Koloss-Blooded have towering Strength). Your 2 Cultural Expertises tell the table what languages you speak and which communities you know.'}
           </p>
         </div>
       </div>
@@ -132,8 +201,8 @@ export function StepOrigins({
       {/* Ancestry Cards */}
       <section className="stack-sm">
         <h2 style={{ fontSize: '1.1rem' }}>1. Choose Your Ancestry</h2>
-        <div className="grid-3">
-          {MISTBORN_ANCESTRIES.map((anc) => {
+        <div className={setting.ancestries.length === 2 ? 'grid-2' : 'grid-3'}>
+          {setting.ancestries.map((anc) => {
             const selected = character.ancestryId === anc.id;
             const nonCanonForEra =
               character.era !== 'custom' && !anc.canonEras.includes(character.era);
@@ -166,7 +235,92 @@ export function StepOrigins({
         </div>
       </section>
 
-      {/* Kandra Blessing & Disguise Section */}
+      {/* SINGER FORM SELECTOR (Stormlight) */}
+      {character.ancestryId === 'singer' && (
+        <section className="panel stack-md" style={{ borderColor: 'var(--border-accent)' }}>
+          <div className="flex-between">
+            <div className="flex-row">
+              <Sparkles size={18} className="text-brass" />
+              <h2 style={{ fontSize: '1.08rem' }}>Singer Starting Forms &amp; Active Form</h2>
+            </div>
+            <span className="tag tag-brass">Change Form Unlocked</span>
+          </div>
+          <p className="text-sm text-secondary">
+            Choose your starting Singer Form specialization, then pick which Form you begin the
+            campaign wearing. You can switch Forms live on your play sheet during Highstorms!
+          </p>
+
+          <div className="grid-3">
+            {STARTING_SINGER_GROUPS.map((grp) => {
+              const sel = character.talents.includes(grp.talentId);
+              return (
+                <button
+                  key={grp.talentId}
+                  type="button"
+                  className="selectable-card stack-xs"
+                  data-selected={sel ? 'true' : 'false'}
+                  onClick={() => selectSingerFormGroup(grp)}
+                >
+                  <strong className="text-sm">{grp.label}</strong>
+                  <span className="text-xs text-secondary">{grp.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="stack-xs">
+            <span className="field-label" style={{ marginBottom: 0 }}>
+              Active Starting Form (Applies Live Attribute &amp; Carapace Bonuses)
+            </span>
+            <div className="flex-row" style={{ gap: '0.4rem' }}>
+              {(Object.keys(SINGER_FORMS) as SingerFormId[])
+                .filter((fId) => {
+                  const f = SINGER_FORMS[fId];
+                  if (f.group === 'power' && character.level < 6 && character.era !== 'custom') {
+                    return false;
+                  }
+                  return true;
+                })
+                .map((fId) => {
+                  const f = SINGER_FORMS[fId];
+                  const active = character.singerForm === fId;
+                  return (
+                    <button
+                      key={fId}
+                      type="button"
+                      className={`btn btn-sm ${active ? 'btn-primary' : ''}`}
+                      onClick={() =>
+                        onChange({
+                          ...character,
+                          singerForm: fId,
+                          knownSingerForms: Array.from(
+                            new Set<SingerFormId>([
+                              ...(character.knownSingerForms ?? ['dullform', 'mateform']),
+                              fId,
+                            ])
+                          ),
+                        })
+                      }
+                      title={f.shortBenefit}
+                    >
+                      {f.name}
+                    </button>
+                  );
+                })}
+            </div>
+            {character.singerForm && SINGER_FORMS[character.singerForm] && (
+              <div className="panel-recessed text-xs">
+                <strong className="text-brass">
+                  {SINGER_FORMS[character.singerForm].name}:
+                </strong>{' '}
+                {SINGER_FORMS[character.singerForm].shortBenefit}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Kandra Blessing & Disguise Section (Mistborn) */}
       {character.ancestryId === 'kandra' && (
         <section className="panel stack-md" style={{ borderColor: 'var(--border-accent)' }}>
           <div className="flex-between">
@@ -246,7 +400,8 @@ export function StepOrigins({
                       : field === 'bodySpeed'
                       ? 'Body SPD'
                       : 'Body AWA';
-                  const val = character.kandraDisguise?.[field] ?? (field === 'bodyStrength' ? 0 : 1);
+                  const val =
+                    character.kandraDisguise?.[field] ?? (field === 'bodyStrength' ? 0 : 1);
                   return (
                     <div key={field} style={{ flex: 1 }}>
                       <label className="field-label">{label}</label>
@@ -265,7 +420,7 @@ export function StepOrigins({
                               bodyStrength: character.kandraDisguise?.bodyStrength ?? 0,
                               bodySpeed: character.kandraDisguise?.bodySpeed ?? 1,
                               bodyAwareness: character.kandraDisguise?.bodyAwareness ?? 1,
-                              [field]: Math.max(0, Math.min(5, Number(e.target.value) || 0)),
+                              [field]: Math.max(0, Math.min(4, Number(e.target.value) || 0)),
                             },
                           })
                         }
@@ -279,19 +434,19 @@ export function StepOrigins({
         </section>
       )}
 
-      {/* Cultural Expertises (Pick up to 2) */}
+      {/* Cultural Expertises (Choose 2) */}
       <section className="stack-sm">
         <div className="flex-between">
           <div>
             <h2 style={{ fontSize: '1.1rem' }}>
-              2. Choose Up to 2 Cultural Expertises ({character.culturalExpertises.length}/2)
+              2. Pick 2 {setting.worldName} Cultural Expertises ({character.culturalExpertises.length}/2)
             </h2>
             <p className="text-xs text-secondary">
-              You automatically speak these languages, know everyday facts, and can roll Lore on
-              obscure topics about them.
+              Pick where you grew up + where you travel or work now. You automatically know their
+              languages, etiquette, and local lore.
             </p>
           </div>
-          {character.era !== 'custom' && (
+          {!isStormlight && (
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -302,66 +457,53 @@ export function StepOrigins({
           )}
         </div>
 
-        {character.culturalExpertises.length > 0 && (
-          <div className="flex-row">
-            {character.culturalExpertises.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className="tag tag-brass"
-                onClick={() => toggleCulture(c)}
-                title="Click to remove"
-              >
-                <UserCheck size={12} /> {c} ×
-              </button>
-            ))}
-          </div>
-        )}
-
         <div className="grid-2">
-          {visibleCultures.map((culture) => {
-            const isSelected = character.culturalExpertises.includes(culture.name);
-            const atLimit = !isSelected && character.culturalExpertises.length >= 2;
+          {visibleCultures.map((c) => {
+            const selected = character.culturalExpertises.includes(c.name);
+            const disabled = !selected && character.culturalExpertises.length >= 2;
             return (
               <button
-                key={culture.id}
+                key={c.id}
                 type="button"
-                id={`culture-${culture.id}`}
+                id={`culture-${c.id}`}
                 className="selectable-card stack-xs"
-                data-selected={isSelected ? 'true' : 'false'}
-                style={{ opacity: atLimit ? 0.55 : 1 }}
-                disabled={atLimit}
-                onClick={() => toggleCulture(culture.name)}
+                data-selected={selected ? 'true' : 'false'}
+                disabled={disabled}
+                style={{ opacity: disabled ? 0.55 : 1 }}
+                onClick={() => toggleCulture(c.name)}
               >
                 <div className="flex-between" style={{ width: '100%' }}>
-                  <strong style={{ fontSize: '0.94rem' }}>{culture.name}</strong>
-                  <span className="tag">{culture.region}</span>
+                  <strong style={{ fontSize: '0.96rem' }}>{c.name}</strong>
+                  <span className="tag">{c.region}</span>
                 </div>
-                <p className="text-xs text-secondary">{culture.description}</p>
-                <p className="text-xs text-muted">
-                  <strong>Tip:</strong> {culture.roleplayTip}
-                </p>
+                <p className="text-xs text-secondary">{c.description}</p>
+                <span className="text-xs text-muted">
+                  <UserCheck size={11} style={{ display: 'inline', marginRight: 4 }} />
+                  Names: {c.exampleNames.slice(0, 4).join(', ')}
+                </span>
               </button>
             );
           })}
         </div>
 
         {/* Custom Culture Entry */}
-        <div className="flex-row" style={{ marginTop: '0.25rem' }}>
+        <div className="panel panel-compact flex-row" style={{ gap: '0.5rem' }}>
           <input
             type="text"
             className="input"
-            style={{ maxWidth: 340 }}
-            placeholder="Or add a custom culture / faction (e.g. Military Life)"
+            style={{ flex: 1 }}
+            placeholder="Or add a custom hometown / faction culture..."
             value={customCulture}
             onChange={(e) => setCustomCulture(e.target.value)}
-            disabled={character.culturalExpertises.length >= 2}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') addCustomCulture();
+            }}
           />
           <button
             type="button"
             className="btn btn-sm"
-            onClick={addCustomCulture}
             disabled={!customCulture.trim() || character.culturalExpertises.length >= 2}
+            onClick={addCustomCulture}
           >
             <Plus size={14} /> Add Culture
           </button>

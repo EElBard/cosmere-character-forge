@@ -8,8 +8,13 @@ import {
   getEffectiveAttributes,
   getLevelUpDiff,
 } from '@/rules/core/rules';
-import { CORE_SKILLS, INVESTED_SKILLS } from '@/rules/core/skills';
-import { ALL_MISTBORN_TALENTS, checkTalentEligibility } from '@/rules/settings/mistborn';
+import { CORE_SKILLS, INVESTED_SKILLS, SURGE_SKILLS } from '@/rules/core/skills';
+import {
+  checkAnyTalentEligibility,
+  getAllTalentsForSetting,
+  getUnlockedSurgesForCharacter,
+} from '@/rules/settings/registry';
+import { RADIANT_ORDERS_MAP } from '@/rules/settings/stormlight';
 
 const ATTR_KEYS: { key: AttributeKey; label: string }[] = [
   { key: 'strength', label: 'Strength' },
@@ -52,12 +57,34 @@ export function LevelUpModal({
     for (const [k, v] of Object.entries(skillAdds)) {
       nextSkills[k] = (nextSkills[k] ?? 0) + v;
     }
+    let nextRadiantOrder = character.radiantOrderId;
+    let nextIdeal = character.radiantIdeal ?? 0;
+    let nextSurges = character.unlockedSurges ?? [];
+    for (const tid of pickedTalents) {
+      if (tid.endsWith('_first_ideal')) {
+        const ord = tid.replace('_first_ideal', '') as keyof typeof RADIANT_ORDERS_MAP;
+        if (RADIANT_ORDERS_MAP[ord]) {
+          nextRadiantOrder = ord;
+          nextIdeal = Math.max(1, nextIdeal);
+          nextSurges = [...RADIANT_ORDERS_MAP[ord].surges];
+        }
+      } else if (tid.endsWith('_second_ideal')) {
+        nextIdeal = Math.max(2, nextIdeal);
+      } else if (tid.endsWith('_third_ideal')) {
+        nextIdeal = Math.max(3, nextIdeal);
+      } else if (tid.endsWith('_fourth_ideal')) {
+        nextIdeal = Math.max(4, nextIdeal);
+      }
+    }
     return {
       ...character,
       level: diff.nextLevel,
       attributes: nextAttrs,
       skills: nextSkills,
       talents: [...character.talents, ...pickedTalents],
+      radiantOrderId: nextRadiantOrder,
+      radiantIdeal: nextIdeal,
+      unlockedSurges: nextSurges,
     };
   }, [character, diff.nextLevel, chosenAttr, skillAdds, pickedTalents]);
 
@@ -69,16 +96,21 @@ export function LevelUpModal({
     if (character.feruchemicalMetals.length > 0 || (character.skills.feruchemy ?? 0) > 0) {
       list.push(INVESTED_SKILLS.feruchemy);
     }
+    const surges = getUnlockedSurgesForCharacter(previewCharacter);
+    for (const sId of surges) {
+      if (SURGE_SKILLS[sId]) list.push(SURGE_SKILLS[sId]);
+    }
     return list;
-  }, [character]);
+  }, [character, previewCharacter]);
 
   const eligibleTalents = useMemo(() => {
-    return ALL_MISTBORN_TALENTS.filter((t) => {
+    const pool = getAllTalentsForSetting(character.settingId);
+    return pool.filter((t) => {
       if (character.talents.includes(t.id)) return false;
       if (pickedTalents.includes(t.id)) return true;
-      return checkTalentEligibility(t, previewCharacter).eligible;
+      return checkAnyTalentEligibility(t, previewCharacter).eligible;
     });
-  }, [character.talents, pickedTalents, previewCharacter]);
+  }, [character.settingId, character.talents, pickedTalents, previewCharacter]);
 
   const adjustSkillAdd = (skillId: string, delta: number) => {
     const base = character.skills[skillId] ?? 0;

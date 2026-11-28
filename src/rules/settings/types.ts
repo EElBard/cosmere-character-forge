@@ -1,13 +1,23 @@
-import { ActionCost, AttributeKey, CharacterArmor, CharacterItem, CharacterWeapon, MistbornEra, SkillId } from '../core/types';
+import {
+  ActionCost,
+  AttributeKey,
+  CharacterArmor,
+  CharacterItem,
+  CharacterWeapon,
+  RadiantOrderId,
+  SettingEra,
+  SingerFormId,
+  SkillId,
+  SurgeId,
+} from '../core/types';
 
 // ============================================================================
 // Multi-Setting Plugin Interface for Cosmere RPG
-// Enables Mistborn (Scadrial) now and drop-in support for Stormlight (Roshar),
-// Elantris (Sel), Warbreaker (Nalthis), etc. later.
+// Supports Mistborn (Scadrial), Stormlight (Roshar), and future Cosmere worlds.
 // ============================================================================
 
 export interface EraDefinition {
-  id: MistbornEra;
+  id: SettingEra;
   name: string;
   subtitle: string;
   timeframe: string;
@@ -23,10 +33,10 @@ export interface AncestryDefinition {
   tagline: string;
   description: string;
   beginnerNote: string;
-  attributePointBudget: number; // 12 for Human & Koloss-Blooded, 6 + Blessing for Kandra
+  attributePointBudget: number; // 12 for Human, Singer & Koloss-Blooded, 6 + Blessing for Kandra
   maxAttributeBonus?: Partial<Record<AttributeKey, number>>;
   canTakeMetalbornPath: boolean;
-  canonEras: MistbornEra[];
+  canonEras: SettingEra[];
   startingTalents: string[]; // Automatic Lv 1 talents
   grantsFreeHeroicTalentAtLv1: boolean;
   ancestryTalentTreeId?: string;
@@ -35,7 +45,7 @@ export interface AncestryDefinition {
 export interface CultureDefinition {
   id: string;
   name: string;
-  eras: MistbornEra[];
+  eras: SettingEra[];
   region: string;
   description: string;
   exampleNames: string[];
@@ -45,9 +55,9 @@ export interface CultureDefinition {
 export interface TalentDefinition {
   id: string;
   name: string;
-  treeId: string; // e.g., 'agent', 'agent_investigator', 'misting', 'metal_steel_allomancy', 'ancestry_kandra'
+  treeId: string; // e.g., 'agent', 'windrunner', 'surge_gravitation', 'metal_steel_allomancy', 'ancestry_singer'
   treeName: string;
-  category: 'heroic' | 'metalborn' | 'allomancy' | 'feruchemy' | 'ancestry';
+  category: 'heroic' | 'metalborn' | 'allomancy' | 'feruchemy' | 'radiant' | 'surge' | 'ancestry';
   isKeyTalent?: boolean;
   actionCost: ActionCost;
   prerequisites: {
@@ -56,6 +66,9 @@ export interface TalentDefinition {
     skills?: { skill: SkillId; rank: number }[];
     ancestry?: string[];
     metalbornPath?: string[];
+    radiantOrder?: RadiantOrderId[];
+    idealLevel?: number;
+    surge?: SurgeId;
     requiresDifferentTwinbornMetals?: boolean;
     requiresSameTwinbornMetal?: boolean;
   };
@@ -68,7 +81,7 @@ export interface HeroicSpecialtyDefinition {
   id: string;
   name: string;
   tagline: string;
-  canonEras: MistbornEra[];
+  canonEras: SettingEra[];
   description: string;
   exampleArchetypes: string;
   talents: TalentDefinition[];
@@ -92,10 +105,13 @@ export interface StartingKitDefinition {
   name: string;
   tagline: string;
   description: string;
-  boxings: number;
-  clips: number;
+  boxings: number; // Primary currency (Boxings on Scadrial, Marks on Roshar)
+  clips: number; // Secondary currency (Clips on Scadrial, Chips on Roshar)
   completesAllomancyGoal?: boolean;
   completesFeruchemyGoal?: boolean;
+  advancesFirstIdealSteps?: number; // e.g., Stormlight Prisoner kit grants 2 checks on Speak the First Ideal!
+  bonusExpertise?: string; // e.g., Academic kit grants Literature/Reference Book expertise
+  grantsPatron?: string; // e.g., Courtier kit grants House Patron
   era1Weapons: Omit<CharacterWeapon, 'id'>[];
   era2Weapons: Omit<CharacterWeapon, 'id'>[];
   armor: Omit<CharacterArmor, 'id'>[];
@@ -105,16 +121,24 @@ export interface StartingKitDefinition {
 
 export interface QuickArchetypeDefinition {
   id: string;
+  settingId?: 'mistborn' | 'stormlight';
   name: string;
   subtitle: string;
-  era: MistbornEra;
+  era: SettingEra;
   ancestryId: string;
   kandraBlessing?: 'awareness' | 'potency' | 'presence' | 'stability' | 'fortitude';
+  singerForm?: SingerFormId;
+  knownSingerForms?: SingerFormId[];
   cultures: string[];
   startingPathId: string;
   metalbornPathId?: 'misting' | 'mistborn' | 'feruchemist' | 'ferring' | 'twinborn' | null;
   allomanticMetals: string[];
   feruchemicalMetals: string[];
+  radiantOrderId?: RadiantOrderId | null;
+  radiantIdeal?: number;
+  sprenName?: string;
+  shardblade?: { owned: boolean; type: 'radiant' | 'deadeye'; name: string; form: string; summoned: boolean };
+  shardplate?: { owned: boolean; type: 'radiant' | 'deadeye'; equipped: boolean; charges: number; maxCharges: number };
   attributes: Record<AttributeKey, number>;
   chosenSkills: Record<string, number>;
   bonusTalentId?: string;

@@ -4,62 +4,78 @@ import React from 'react';
 import { BookOpen, Wand2 } from 'lucide-react';
 import type { AttributeKey, Attributes, Character, Realm } from '@/rules/core/types';
 import { computeDerivedStats, getEffectiveAttributes, getLevelBudgets } from '@/rules/core/rules';
+import { SURGE_SKILLS } from '@/rules/core/skills';
+import { RADIANT_ORDERS_MAP } from '@/rules/settings/stormlight';
 
 const ATTRIBUTE_META: {
   key: AttributeKey;
   name: string;
   realm: Realm;
   short: string;
-  drives: string;
-  beginnerTip: string;
+  drivesMistborn: string;
+  drivesStormlight: string;
+  tipMistborn: string;
+  tipStormlight: string;
 }[] = [
   {
     key: 'strength',
     name: 'Strength',
     realm: 'physical',
     short: 'STR',
-    drives: 'Max Health, Physical Defense, Lifting/Carrying, Unarmed Damage, Athletics & Heavy Weaponry',
-    beginnerTip: 'Key for Warriors, Pewter Thugs, Brawlers, Koloss-Blooded, and anyone wanting higher Health.',
+    drivesMistborn: 'Max Health, Physical Defense, Lifting/Carrying, Unarmed Damage, Athletics & Heavy Weaponry',
+    drivesStormlight: 'Max Health, Physical Defense, Lifting/Carrying, Tension Surge, Athletics & Heavy Weaponry',
+    tipMistborn: 'Key for Warriors, Pewter Thugs, Brawlers, Koloss-Blooded, and anyone wanting higher Health.',
+    tipStormlight: 'Key for Warriors, Stonewards, Bondsmiths (Tension), Warform Singers, and Shardblade duelists.',
   },
   {
     key: 'speed',
     name: 'Speed',
     realm: 'physical',
     short: 'SPD',
-    drives: 'Movement Rate, Physical Defense, Agility, Light Weaponry (Pistols/Daggers), Stealth & Thievery',
-    beginnerTip: 'Key for Gunslingers, Agents, Thieves, Coinshots, and agile rooftop runners.',
+    drivesMistborn: 'Movement Rate, Physical Defense, Agility, Light Weaponry (Pistols/Daggers), Stealth & Thievery',
+    drivesStormlight: 'Movement Rate, Physical Defense, Abrasion Surge, Agility, Light Weaponry, Stealth & Thievery',
+    tipMistborn: 'Key for Gunslingers, Agents, Thieves, Coinshots, and agile rooftop runners.',
+    tipStormlight: 'Key for Edgedancers, Dustbringers (Abrasion), Agents, Archers, and nimble skirmishers.',
   },
   {
     key: 'intellect',
     name: 'Intellect',
     realm: 'cognitive',
     short: 'INT',
-    drives: 'Bonus Expertises (+1 per INT!), Cognitive Defense, Feruchemy skill, Deduction, Lore, Crafting & Medicine',
-    beginnerTip: 'Crucial for Feruchemists/Ferrings, Scholars, Inventors, Surgeons, and Investigators!',
+    drivesMistborn: 'Bonus Expertises (+1 per INT!), Cognitive Defense, Feruchemy skill, Deduction, Lore, Crafting & Medicine',
+    drivesStormlight: 'Bonus Expertises (+1 per INT!), Cognitive Defense, Division & Transportation Surges, Lore, Crafting & Medicine',
+    tipMistborn: 'Crucial for Feruchemists/Ferrings, Scholars, Inventors, Surgeons, and Investigators!',
+    tipStormlight: 'Crucial for Elsecallers, Skybreakers, Dustbringers, Willshapers, Artifabrians, and Surgeons!',
   },
   {
     key: 'willpower',
     name: 'Willpower',
     realm: 'cognitive',
     short: 'WIL',
-    drives: 'Max Focus (2 + WIL), Recovery Die size, Cognitive Defense, Allomancy skill, Discipline & Intimidation',
-    beginnerTip: 'Most important stat for Allomancers (powers Allomancy rolls!) and anyone spending lots of Focus.',
+    drivesMistborn: 'Max Focus (2 + WIL), Recovery Die size, Cognitive Defense, Allomancy skill, Discipline & Intimidation',
+    drivesStormlight: 'Max Focus (2 + WIL), Recovery Die size, Cognitive Defense, Cohesion & Transformation Surges, Discipline & Intimidation',
+    tipMistborn: 'Most important stat for Allomancers (powers Allomancy rolls!) and anyone spending lots of Focus.',
+    tipStormlight: 'Powers Soulcasting (Lightweavers/Elsecallers), Stoneshaping (Stonewards/Willshapers), and Recovery Die!',
   },
   {
     key: 'awareness',
     name: 'Awareness',
     realm: 'spiritual',
     short: 'AWA',
-    drives: 'Max Investiture (if higher than PRE), Senses Range, Spiritual Defense, Perception, Insight & Survival',
-    beginnerTip: 'Powers your Investiture pool, Tineye senses, and Hunter/Investigator alertness.',
+    drivesMistborn: 'Max Investiture (if higher than PRE), Senses Range, Spiritual Defense, Perception, Insight & Survival',
+    drivesStormlight: 'Max Investiture (if higher than PRE), Senses Range, Gravitation & Progression Surges, Perception, Insight & Survival',
+    tipMistborn: 'Powers your Investiture pool, Tineye senses, and Hunter/Investigator alertness.',
+    tipStormlight: 'Powers Windrunners & Skybreakers (Gravitation), Edgedancers & Truthwatchers (Progression), and Hunters.',
   },
   {
     key: 'presence',
     name: 'Presence',
     realm: 'spiritual',
     short: 'PRE',
-    drives: 'Max Investiture (if higher than AWA), Spiritual Defense, Persuasion, Deception & Leadership',
-    beginnerTip: 'Powers Envoys, Leaders, Soothers/Rioters, Grifters, and Investiture (if higher than AWA).',
+    drivesMistborn: 'Max Investiture (if higher than AWA), Spiritual Defense, Persuasion, Deception & Leadership',
+    drivesStormlight: 'Max Investiture (if higher than AWA), Spiritual Defense, Adhesion & Illumination Surges, Persuasion, Deception & Leadership',
+    tipMistborn: 'Powers Envoys, Leaders, Soothers/Rioters, Grifters, and Investiture (if higher than AWA).',
+    tipStormlight: 'Powers Windrunners & Bondsmiths (Adhesion), Lightweavers & Truthwatchers (Illumination), Leaders & Envoys.',
   },
 ];
 
@@ -70,6 +86,18 @@ export function StepAttributes({
   character: Character;
   onChange: (next: Character) => void;
 }) {
+  const isStormlight = character.settingId === 'stormlight';
+  const radiantOrder = character.radiantOrderId
+    ? RADIANT_ORDERS_MAP[character.radiantOrderId]
+    : null;
+  const radiantSurgeAttrs = radiantOrder
+    ? radiantOrder.surges.map((s) => ({
+        surgeName: SURGE_SKILLS[s].name,
+        attr: SURGE_SKILLS[s].attribute,
+        attrShort: SURGE_SKILLS[s].attributeShort,
+      }))
+    : [];
+
   const budgets = getLevelBudgets(
     character.level,
     character.ancestryId,
@@ -111,6 +139,18 @@ export function StepAttributes({
     let priority: AttributeKey[] = ['willpower', 'speed', 'awareness', 'intellect', 'strength', 'presence'];
     if (isKandra) {
       priority = ['intellect', 'presence', 'willpower', 'awareness', 'speed', 'strength'];
+    } else if (radiantSurgeAttrs.length > 0) {
+      // Prioritize Radiant Order Surge governing attributes + Spiritual (Investiture) & Willpower (Focus)
+      const baseList: AttributeKey[] = [
+        ...radiantSurgeAttrs.map((x) => x.attr),
+        'willpower',
+        'awareness',
+        'presence',
+        'strength',
+        'speed',
+        'intellect',
+      ];
+      priority = Array.from(new Set(baseList));
     } else if (character.startingPathId === 'warrior' || character.allomanticMetals.includes('pewter')) {
       priority = ['strength', 'speed', 'willpower', 'awareness', 'presence', 'intellect'];
     } else if (character.startingPathId === 'scholar' || character.metalbornPathId === 'feruchemist' || character.metalbornPathId === 'ferring') {
@@ -215,6 +255,12 @@ export function StepAttributes({
               Kandra: Prioritize INT, WIL &amp; PRE (Disguise swaps STR/SPD/AWA!)
             </span>
           )}
+          {radiantOrder && radiantSurgeAttrs.length > 0 && (
+            <span className="tag tag-brass">
+              {radiantOrder.name.replace(' (GM-Approved)', '')} Surges:{' '}
+              {radiantSurgeAttrs.map((s) => `${s.surgeName} (${s.attrShort})`).join(' & ')}
+            </span>
+          )}
         </div>
 
         <div className="flex-row">
@@ -264,6 +310,7 @@ export function StepAttributes({
                   const assignedCap =
                     budgets.maxAttribute +
                     (character.ancestryId === 'koloss_blooded' && attr.key === 'strength' ? 1 : 0);
+                  const isOrderSurgeAttr = radiantSurgeAttrs.some((s) => s.attr === attr.key);
 
                   return (
                     <div key={attr.key} className="panel-recessed stack-xs">
@@ -271,6 +318,11 @@ export function StepAttributes({
                         <div>
                           <strong style={{ fontSize: '0.98rem' }}>{attr.name}</strong>{' '}
                           <span className="text-xs text-muted font-mono">({attr.short})</span>
+                          {isOrderSurgeAttr && (
+                            <span className="tag tag-brass" style={{ marginLeft: '0.35rem', fontSize: '0.66rem' }}>
+                              Surge Key
+                            </span>
+                          )}
                         </div>
                         <div className="stepper-controls">
                           <button
@@ -306,8 +358,12 @@ export function StepAttributes({
                         </div>
                       )}
 
-                      <p className="text-xs text-secondary">{attr.drives}</p>
-                      <p className="text-xs text-muted">{attr.beginnerTip}</p>
+                      <p className="text-xs text-secondary">
+                        {isStormlight ? attr.drivesStormlight : attr.drivesMistborn}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {isStormlight ? attr.tipStormlight : attr.tipMistborn}
+                      </p>
                     </div>
                   );
                 })}
@@ -341,7 +397,11 @@ export function StepAttributes({
               {stats.hasInvestiture ? stats.maxInvestiture : '—'}
             </div>
             <div className="text-xs text-muted">
-              {stats.hasInvestiture ? '2 + max(AWA, PRE)' : 'Unlock via Metalborn'}
+              {stats.hasInvestiture
+                ? '2 + max(AWA, PRE)'
+                : isStormlight
+                ? 'Unlock via Radiant Order / Power Form'
+                : 'Unlock via Metalborn'}
             </div>
           </div>
           <div className="panel-recessed">

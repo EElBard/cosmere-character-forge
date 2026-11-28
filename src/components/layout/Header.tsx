@@ -48,7 +48,7 @@ export function Header() {
           />
           <div style={{ minWidth: 0 }}>
             <span className="brand-title">COSMERE FORGE</span>
-            <span className="brand-sub">Mistborn • Scadrial</span>
+            <span className="brand-sub">Mistborn • Stormlight</span>
           </div>
         </Link>
 

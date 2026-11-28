@@ -30,7 +30,7 @@ function GlossaryModalInner({
     if (!open) onClose();
   };
   const [query, setQuery] = useState(initialQuery);
-  const [cat, setCat] = useState<'all' | 'core' | 'combat' | 'mistborn' | 'character'>('all');
+  const [cat, setCat] = useState<'all' | 'core' | 'combat' | 'mistborn' | 'stormlight' | 'character'>('all');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -60,7 +60,7 @@ function GlossaryModalInner({
           <div className="flex-row">
             <BookOpen size={20} className="text-brass" />
             <h2 id="glossary-title" style={{ fontSize: '1.25rem' }}>
-              Cosmere RPG & Mistborn Rules Guide
+              Cosmere RPG Rules &amp; World Guide
             </h2>
           </div>
           <button
@@ -74,7 +74,7 @@ function GlossaryModalInner({
         </div>
 
         <p className="text-sm text-secondary">
-          New to tabletop RPGs or Mistborn? Every core mechanic is translated here into plain English.
+          New to tabletop RPGs, Mistborn, or The Stormlight Archive? Every core mechanic is translated here into plain English.
         </p>
 
         <div className="flex-row" style={{ gap: '0.5rem' }}>
@@ -93,13 +93,13 @@ function GlossaryModalInner({
               type="search"
               className="input"
               style={{ paddingLeft: '2.1rem' }}
-              placeholder="Search Plot Die, Allomancy, Focus, Deflect, Fast Turn..."
+              placeholder="Search Plot Die, Surges, Radiant, Allomancy, Singer, Focus..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
           <div className="flex-row">
-            {(['all', 'core', 'combat', 'mistborn', 'character'] as const).map((c) => (
+            {(['all', 'core', 'combat', 'mistborn', 'stormlight', 'character'] as const).map((c) => (
               <button
                 key={c}
                 type="button"
@@ -114,6 +114,8 @@ function GlossaryModalInner({
                   ? 'Combat'
                   : c === 'mistborn'
                   ? 'Metallic Arts'
+                  : c === 'stormlight'
+                  ? 'Stormlight'
                   : 'Character'}
               </button>
             ))}

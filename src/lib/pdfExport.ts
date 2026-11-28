@@ -1,13 +1,33 @@
 import { jsPDF } from 'jspdf';
 import type { Character } from '@/rules/core/types';
-import { computeDerivedStats, getSkillModifier, KANDRA_BLESSINGS } from '@/rules/core/rules';
-import { SKILLS_BY_REALM, INVESTED_SKILLS } from '@/rules/core/skills';
+import {
+  computeDerivedStats,
+  getSkillModifier,
+  KANDRA_BLESSINGS,
+  SINGER_FORMS,
+} from '@/rules/core/rules';
+import {
+  SKILLS_BY_REALM,
+  INVESTED_SKILLS,
+  SURGE_SKILLS,
+  type SkillDefinition,
+} from '@/rules/core/skills';
 import { METALS_MAP } from '@/rules/settings/mistborn/metals';
-import { TALENTS_MAP, MISTBORN_ANCESTRIES, MISTBORN_HEROIC_PATHS, MISTBORN_METALBORN_PATHS } from '@/rules/settings/mistborn';
+import { MISTBORN_METALBORN_PATHS } from '@/rules/settings/mistborn';
+import { RADIANT_ORDERS_MAP, SURGES_MAP } from '@/rules/settings/stormlight';
+import {
+  getAncestryName,
+  getEraLabel,
+  getSetting,
+  getStartingPathLabel,
+  getTalentById,
+  getUnlockedSurgesForCharacter,
+} from '@/rules/settings/registry';
 
 // ============================================================================
 // Vector 2-Page Tabletop Printable PDF Exporter (US Letter)
 // Styled after official Cosmere RPG 3-Column Physical / Cognitive / Spiritual sheet
+// Supports both Mistborn (Scadrial) and The Stormlight Archive (Roshar)
 // ============================================================================
 
 export function downloadCharacterPdf(character: Character): void {
@@ -25,21 +45,26 @@ export function downloadCharacterPdf(character: Character): void {
   const BORDER: [number, number, number] = [196, 186, 170];
   const TINT: [number, number, number] = [247, 244, 238];
 
-  const ancestryName =
-    MISTBORN_ANCESTRIES.find((a) => a.id === character.ancestryId)?.name ?? 'Human';
-  const startPathName =
-    MISTBORN_HEROIC_PATHS.find((p) => p.id === character.startingPathId)?.name ??
-    MISTBORN_METALBORN_PATHS.find((p) => p.id === character.startingPathId)?.name ??
-    character.startingPathId;
+  const isStormlight = character.settingId === 'stormlight';
+  const setting = getSetting(character.settingId);
+  const ancestryName = getAncestryName(character);
+  const pathDisplay = getStartingPathLabel(character);
+  const eraLabel = getEraLabel(character);
   const metalbornName = character.metalbornPathId
     ? MISTBORN_METALBORN_PATHS.find((p) => p.id === character.metalbornPathId)?.name
     : null;
-  const eraLabel =
-    character.era === 'era1'
-      ? 'Era 1: The Final Empire'
-      : character.era === 'era2'
-      ? 'Era 2: Elendel Basin'
-      : 'Open Scadrial';
+  const unlockedSurges = getUnlockedSurgesForCharacter(character);
+  const radiantOrder = character.radiantOrderId
+    ? RADIANT_ORDERS_MAP[character.radiantOrderId]
+    : null;
+  const activeSingerForm =
+    character.ancestryId === 'singer' && character.singerForm
+      ? SINGER_FORMS[character.singerForm]
+      : null;
+  const ideal = character.radiantIdeal ?? 0;
+  const hasShardblade = Boolean(character.shardblade?.owned || ideal >= 3);
+  const hasShardplate = Boolean(character.shardplate?.owned || ideal >= 4);
+  const fabrials = character.fabrials ?? [];
 
   const drawBox = (x: number, y: number, w: number, h: number, fill = false) => {
     if (fill) {
@@ -72,7 +97,11 @@ export function downloadCharacterPdf(character: Character): void {
   doc.setFont('times', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(...INK);
-  doc.text(character.name || 'Unnamed Scadrian Hero', M + 14, M + 22);
+  doc.text(
+    character.name || (isStormlight ? 'Unnamed Rosharan Hero' : 'Unnamed Scadrian Hero'),
+    M + 14,
+    M + 22
+  );
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -80,9 +109,7 @@ export function downloadCharacterPdf(character: Character): void {
   const subtitleParts = [
     `Level ${character.level} (Tier ${stats.tier})`,
     ancestryName,
-    metalbornName && metalbornName !== startPathName
-      ? `${startPathName} / ${metalbornName}`
-      : startPathName,
+    pathDisplay,
     eraLabel,
   ];
   doc.text(subtitleParts.join('  •  '), M + 14, M + 36);
@@ -116,16 +143,37 @@ export function downloadCharacterPdf(character: Character): void {
   let y = M + 64;
   const resW = (CW - 18) / 4;
   const resources = [
-    { label: 'HEALTH', value: `${character.live.currentHealth} / ${stats.maxHealth}`, sub: '10+STR + Tier Gains' },
-    { label: 'FOCUS', value: `${character.live.currentFocus} / ${stats.maxFocus}`, sub: '2 + Willpower' },
+    {
+      label: 'HEALTH',
+      value: `${character.live.currentHealth} / ${stats.maxHealth}`,
+      sub: '10+STR + Tier Gains',
+    },
+    {
+      label: 'FOCUS',
+      value: `${character.live.currentFocus} / ${stats.maxFocus}`,
+      sub: '2 + Willpower',
+    },
     {
       label: 'INVESTITURE',
       value: stats.hasInvestiture
         ? `${character.live.currentInvestiture} / ${stats.maxInvestiture}`
         : '—',
-      sub: stats.hasInvestiture ? `Limit ${stats.metallicArtLimit} • ${stats.metallicArtRange} ft.` : 'Non-Metalborn',
+      sub: stats.hasInvestiture
+        ? isStormlight
+          ? `Stormlight • Spheres: ${character.live.infusedSpheres ?? 0}`
+          : `Limit ${stats.metallicArtLimit} • ${stats.metallicArtRange} ft.`
+        : isStormlight
+        ? 'Non-Invested'
+        : 'Non-Metalborn',
     },
-    { label: 'DEFLECT', value: String(stats.deflect), sub: 'Reduces Impact/Keen/Energy' },
+    {
+      label: 'DEFLECT',
+      value: String(stats.deflect),
+      sub:
+        hasShardplate && character.shardplate?.equipped
+          ? 'Shardplate Active'
+          : 'Reduces Impact/Keen/Energy',
+    },
   ];
   resources.forEach((r, idx) => {
     const rx = M + idx * (resW + 6);
@@ -146,12 +194,33 @@ export function downloadCharacterPdf(character: Character): void {
   // 3-Column Realm Section (Physical | Cognitive | Spiritual)
   y += 50;
   const colW = (CW - 16) / 3;
+  const getExtraSkillsForRealm = (realmKey: 'physical' | 'cognitive' | 'spiritual'): SkillDefinition[] => {
+    const extras: SkillDefinition[] = [];
+    if (realmKey === 'cognitive') {
+      if (character.allomanticMetals.length > 0 || (character.skills.allomancy ?? 0) > 0) {
+        extras.push(INVESTED_SKILLS.allomancy);
+      }
+      if (character.feruchemicalMetals.length > 0 || (character.skills.feruchemy ?? 0) > 0) {
+        extras.push(INVESTED_SKILLS.feruchemy);
+      }
+    }
+    for (const sId of unlockedSurges) {
+      const surgeSkill = SURGE_SKILLS[sId];
+      if (surgeSkill && surgeSkill.realm === realmKey) {
+        extras.push(surgeSkill);
+      }
+    }
+    return extras;
+  };
+
   const realms: {
     key: 'physical' | 'cognitive' | 'spiritual';
     title: string;
     defense: number;
-    attrs: { label: string; key: 'strength' | 'speed' | 'intellect' | 'willpower' | 'awareness' | 'presence' }[];
-    extraSkills: ('allomancy' | 'feruchemy')[];
+    attrs: {
+      label: string;
+      key: 'strength' | 'speed' | 'intellect' | 'willpower' | 'awareness' | 'presence';
+    }[];
   }[] = [
     {
       key: 'physical',
@@ -161,7 +230,6 @@ export function downloadCharacterPdf(character: Character): void {
         { label: 'STRENGTH', key: 'strength' },
         { label: 'SPEED', key: 'speed' },
       ],
-      extraSkills: [],
     },
     {
       key: 'cognitive',
@@ -170,14 +238,6 @@ export function downloadCharacterPdf(character: Character): void {
       attrs: [
         { label: 'INTELLECT', key: 'intellect' },
         { label: 'WILLPOWER', key: 'willpower' },
-      ],
-      extraSkills: [
-        ...(character.allomanticMetals.length > 0 || (character.skills.allomancy ?? 0) > 0
-          ? (['allomancy'] as const)
-          : []),
-        ...(character.feruchemicalMetals.length > 0 || (character.skills.feruchemy ?? 0) > 0
-          ? (['feruchemy'] as const)
-          : []),
       ],
     },
     {
@@ -188,7 +248,6 @@ export function downloadCharacterPdf(character: Character): void {
         { label: 'AWARENESS', key: 'awareness' },
         { label: 'PRESENCE', key: 'presence' },
       ],
-      extraSkills: [],
     },
   ];
 
@@ -236,17 +295,19 @@ export function downloadCharacterPdf(character: Character): void {
     doc.setDrawColor(...BORDER);
     doc.line(cx + 6, subY + 35, cx + colW - 6, subY + 35);
 
-    // Skills List
-    const skillDefs = [
-      ...SKILLS_BY_REALM[realm.key],
-      ...realm.extraSkills.map((id) => INVESTED_SKILLS[id]),
-    ];
-    let sy = subY + 48;
+    // Skills List (includes unlocked Surges / Metallic Arts)
+    const skillDefs = [...SKILLS_BY_REALM[realm.key], ...getExtraSkillsForRealm(realm.key)];
+    const rowStep = skillDefs.length >= 9 ? 16 : skillDefs.length === 8 ? 17.5 : 19;
+    let sy = subY + 47;
     skillDefs.forEach((sk) => {
       const mod = getSkillModifier(character, sk.id, stats);
-      doc.setFont('helvetica', mod.rank > 0 ? 'bold' : 'normal');
-      doc.setFontSize(8.5);
-      doc.setTextColor(sk.isInvested ? BRASS[0] : INK[0], sk.isInvested ? BRASS[1] : INK[1], sk.isInvested ? BRASS[2] : INK[2]);
+      doc.setFont('helvetica', mod.rank > 0 || sk.isInvested ? 'bold' : 'normal');
+      doc.setFontSize(8.2);
+      doc.setTextColor(
+        sk.isInvested ? BRASS[0] : INK[0],
+        sk.isInvested ? BRASS[1] : INK[1],
+        sk.isInvested ? BRASS[2] : INK[2]
+      );
       const sign = mod.total >= 0 ? `+${mod.total}` : String(mod.total);
       doc.text(sign, cx + 10, sy);
       doc.text(`${sk.name} (${sk.attributeShort})`, cx + 30, sy);
@@ -258,12 +319,12 @@ export function downloadCharacterPdf(character: Character): void {
         doc.setDrawColor(...(filled ? BRASS : BORDER));
         if (filled) {
           doc.setFillColor(...BRASS);
-          doc.circle(bx, sy - 2.5, 2.3, 'FD');
+          doc.circle(bx, sy - 2.5, 2.2, 'FD');
         } else {
-          doc.circle(bx, sy - 2.5, 2.3, 'S');
+          doc.circle(bx, sy - 2.5, 2.2, 'S');
         }
       }
-      sy += 19;
+      sy += rowStep;
     });
   });
 
@@ -289,7 +350,7 @@ export function downloadCharacterPdf(character: Character): void {
     doc.text(d.val, dx + dW / 2, y + 25, { align: 'center' });
   });
 
-  // Bottom Half of Page 1: Left = Weapons & Expertises, Right = Key Talents & Quick Rules
+  // Bottom Half of Page 1: Left = Weapons & Expertises, Right = Key Talents
   y += 42;
   const bottomH = H - M - y - 16;
   const leftW = CW * 0.48;
@@ -300,14 +361,43 @@ export function downloadCharacterPdf(character: Character): void {
   drawBox(M, y, leftW, weaponsH, false);
   drawSectionHeader('Weapons & Attacks', M, y, leftW);
   let wy = y + 28;
-  const weaponsToShow = character.weapons.slice(0, 5);
+  const printedWeapons = [...character.weapons];
+  if (
+    hasShardblade &&
+    !printedWeapons.some((w) => w.name.toLowerCase().includes('shardblade'))
+  ) {
+    const bestSkill =
+      getSkillModifier(character, 'heavy_weaponry', stats).total >=
+      getSkillModifier(character, 'light_weaponry', stats).total
+        ? 'heavy_weaponry'
+        : 'light_weaponry';
+    printedWeapons.unshift({
+      id: 'virtual_shardblade',
+      name:
+        character.shardblade?.type === 'radiant' || ideal >= 3
+          ? `Radiant Shardblade (${character.shardblade?.form ?? 'Longsword'})`
+          : 'Deadeye Shardblade',
+      skill: bestSkill,
+      damageDie: '2d8',
+      damageType: 'spirit',
+      range: 'Melee',
+      traits: ['Ignores non-Shard Deflect'],
+      equipped: true,
+    });
+  }
+  const weaponsToShow = printedWeapons.slice(0, 5);
   if (weaponsToShow.length === 0) {
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(8.5);
     doc.setTextColor(...MUTED);
-    doc.text(`Unarmed Attack: +${getSkillModifier(character, 'athletics', stats).total} vs Physical (${stats.unarmedDamage})`, M + 8, wy);
+    doc.text(
+      `Unarmed Attack: +${getSkillModifier(character, 'athletics', stats).total} vs Physical (${stats.unarmedDamage})`,
+      M + 8,
+      wy
+    );
   } else {
     weaponsToShow.forEach((w) => {
+      if (wy > y + weaponsH - 12) return;
       const mod = getSkillModifier(character, w.skill, stats).total;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
@@ -315,19 +405,25 @@ export function downloadCharacterPdf(character: Character): void {
       doc.text(`${w.name}`, M + 8, wy);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(...BRASS);
-      doc.text(`+${mod}  |  ${w.damageDie}+${mod} ${w.damageType}`, M + leftW - 8, wy, { align: 'right' });
+      doc.text(`+${mod}  |  ${w.damageDie}+${mod} ${w.damageType}`, M + leftW - 8, wy, {
+        align: 'right',
+      });
       doc.setFontSize(7);
       doc.setTextColor(...MUTED);
-      doc.text(`${w.range} • ${w.traits.join(', ')}${w.expertTrait ? ` • Expert: ${w.expertTrait}` : ''}`, M + 8, wy + 9);
+      doc.text(
+        `${w.range} • ${w.traits.join(', ')}${w.expertTrait ? ` • Expert: ${w.expertTrait}` : ''}`,
+        M + 8,
+        wy + 9
+      );
       wy += 22;
     });
   }
 
-  // Expertises & Conditions Box
+  // Expertises & Ancestry Traits Box
   const expY = y + weaponsH + 8;
   const expH = bottomH - weaponsH - 8;
   drawBox(M, expY, leftW, expH, false);
-  drawSectionHeader('Cultural & Trained Expertises', M, expY, leftW);
+  drawSectionHeader('Cultural, Ancestry & Trained Expertises', M, expY, leftW);
   const ey = expY + 28;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
@@ -339,19 +435,27 @@ export function downloadCharacterPdf(character: Character): void {
   if (character.ancestryId === 'kandra' && character.kandraBlessing) {
     allExp.unshift(`[Kandra] ${KANDRA_BLESSINGS[character.kandraBlessing].name}`);
   }
+  if (activeSingerForm) {
+    allExp.unshift(`[Singer Form] ${activeSingerForm.name}`);
+  }
+  if (radiantOrder) {
+    allExp.unshift(
+      `[Radiant] ${radiantOrder.name.replace(' (GM-Approved)', '')} (Ideal ${ideal})`
+    );
+  }
   const expWrapped = doc.splitTextToSize(
     allExp.length ? allExp.join('  •  ') : 'No expertises recorded yet.',
     leftW - 16
   );
-  doc.text(expWrapped, M + 8, ey);
+  doc.text(expWrapped.slice(0, 10), M + 8, ey);
 
   // Right Box: Talents & Abilities Summary
   const rx = M + leftW + 10;
   drawBox(rx, y, rightW, bottomH, false);
   drawSectionHeader('Active Talents & Abilities', rx, y, rightW);
   let ty = y + 28;
-  character.talents.slice(0, 10).forEach((tid) => {
-    const t = TALENTS_MAP[tid];
+  character.talents.slice(0, 11).forEach((tid) => {
+    const t = getTalentById(tid, character.settingId);
     if (!t || ty > y + bottomH - 18) return;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -369,24 +473,149 @@ export function downloadCharacterPdf(character: Character): void {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.setTextColor(...MUTED);
-  doc.text('Cosmere Character Forge — Mistborn Campaign Setting (Page 1 of 2)', M, H - 14);
-  doc.text('Plot Die: 1=C(+2) | 2=C(+4) | 3-4=Blank | 5-6=Opportunity(O)', W - M, H - 14, { align: 'right' });
+  doc.text(
+    `Cosmere Character Forge — ${isStormlight ? 'Stormlight Archive Campaign Setting' : 'Mistborn Campaign Setting'} (Page 1 of 2)`,
+    M,
+    H - 14
+  );
+  doc.text('Plot Die: 1=C(+2) | 2=C(+4) | 3-4=Blank | 5-6=Opportunity(O)', W - M, H - 14, {
+    align: 'right',
+  });
 
   // ==========================================================================
-  // PAGE 2 — METALLIC ARTS, EQUIPMENT, GOALS & STORY
+  // PAGE 2 — POWERS (SURGES/SHARDS OR METALLIC ARTS), EQUIPMENT, GOALS & STORY
   // ==========================================================================
   doc.addPage();
   let y2 = M;
 
-  // Metallic Arts Section
+  const hasStormlightPowers =
+    Boolean(radiantOrder) ||
+    unlockedSurges.length > 0 ||
+    character.ancestryId === 'singer' ||
+    hasShardblade ||
+    hasShardplate ||
+    fabrials.length > 0;
+
   const hasMetals =
     character.allomanticMetals.length > 0 ||
     character.feruchemicalMetals.length > 0 ||
     character.hemalurgicSpikes.length > 0 ||
     character.medallions.length > 0;
 
+  const dualWorlds = hasStormlightPowers && hasMetals;
+
+  // Stormlight Powers Section
+  if (hasStormlightPowers) {
+    const slBoxH = dualWorlds ? 150 : 250;
+    drawBox(M, y2, CW, slBoxH, false);
+    const slTitle = radiantOrder
+      ? `Knights Radiant & Roshar Powers — ${radiantOrder.name.replace(' (GM-Approved)', '')} (Ideal ${ideal})`
+      : 'Roshar Powers — Singer Forms, Shardgear & Fabrials';
+    drawSectionHeader(slTitle, M, y2, CW);
+
+    let sy2 = y2 + 27;
+    if (radiantOrder) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.2);
+      doc.setTextColor(...BRASS);
+      const sprenLabel = character.sprenName
+        ? `${character.sprenName} (${character.sprenType || radiantOrder.sprenType})`
+        : radiantOrder.sprenType;
+      doc.text(
+        `SPREN: ${sprenLabel}${character.enlightenedSpren ? ' [Enlightened]' : ''}  •  INFUSED SPHERES: ${character.live.infusedSpheres ?? 0}  •  REGENERATE: 1d6+WIL (1 Inv)`,
+        M + 8,
+        sy2
+      );
+      sy2 += 14;
+    }
+
+    if (unlockedSurges.length > 0) {
+      unlockedSurges.forEach((sId) => {
+        if (sy2 > y2 + slBoxH - 18) return;
+        const s = SURGES_MAP[sId];
+        const sk = SURGE_SKILLS[sId];
+        if (!s || !sk) return;
+        const mod = getSkillModifier(character, sId, stats).total;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(...INK);
+        doc.text(
+          `SURGE OF ${s.name.toUpperCase()} (${sk.attributeShort} ${mod >= 0 ? `+${mod}` : mod}) — ${s.tagline}`,
+          M + 10,
+          sy2
+        );
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.2);
+        doc.setTextColor(...MUTED);
+        const lines = doc.splitTextToSize(s.basicAction, CW - 24);
+        doc.text(lines.slice(0, 2), M + 10, sy2 + 9);
+        sy2 += 12 + Math.min(2, lines.length) * 9 + 3;
+      });
+    }
+
+    if (character.ancestryId === 'singer' && sy2 < y2 + slBoxH - 22) {
+      const knownNames = (character.knownSingerForms ?? ['dullform', 'mateform', 'workform'])
+        .map((id) => SINGER_FORMS[id]?.name ?? id)
+        .join(', ');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(...BRASS);
+      doc.text(
+        `SINGER FORM: ${activeSingerForm?.name ?? 'Dullform'}  •  KNOWN: ${knownNames}`,
+        M + 8,
+        sy2
+      );
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      doc.setTextColor(...MUTED);
+      const formLines = doc.splitTextToSize(activeSingerForm?.shortBenefit ?? '', CW - 24);
+      doc.text(formLines[0] ?? '', M + 10, sy2 + 9);
+      sy2 += 22;
+    }
+
+    if ((hasShardblade || hasShardplate) && sy2 < y2 + slBoxH - 20) {
+      const shardParts: string[] = [];
+      if (hasShardblade) {
+        shardParts.push(
+          `${character.shardblade?.type === 'radiant' || ideal >= 3 ? 'Living' : 'Deadeye'} Shardblade (${character.shardblade?.form ?? 'Longsword'}, 2d8 spirit)`
+        );
+      }
+      if (hasShardplate) {
+        shardParts.push(
+          `${character.shardplate?.type === 'radiant' || ideal >= 4 ? 'Living' : 'Deadeye'} Shardplate (Deflect 5, +2 STR/+2 SPD, ${character.shardplate?.charges ?? 4}/${character.shardplate?.maxCharges ?? 4} charges)`
+        );
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      doc.text(`SHARDGEAR: ${shardParts.join('  |  ')}`, M + 8, sy2);
+      sy2 += 15;
+    }
+
+    if (fabrials.length > 0 && sy2 < y2 + slBoxH - 16) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(...BRASS);
+      doc.text('FABRIALS:', M + 8, sy2);
+      sy2 += 11;
+      fabrials.slice(0, 3).forEach((fab) => {
+        if (sy2 > y2 + slBoxH - 10) return;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.3);
+        doc.setTextColor(...INK);
+        const line = `• ${fab.name} (${fab.fabrialType}, ${fab.charges}/${fab.maxCharges} chg): ${fab.effect}`;
+        const wrapped = doc.splitTextToSize(line, CW - 20);
+        doc.text(wrapped[0], M + 10, sy2);
+        sy2 += 11;
+      });
+    }
+
+    y2 += slBoxH + 10;
+  }
+
+  // Metallic Arts Section
   if (hasMetals) {
-    const metalBoxH = 250;
+    const metalBoxH = dualWorlds ? 150 : 250;
     drawBox(M, y2, CW, metalBoxH, false);
     drawSectionHeader(
       `Metallic Arts — ${metalbornName ?? 'Invested Powers'}${stats.isCompounderEligible ? ' (Compounder Eligible!)' : ''}`,
@@ -413,11 +642,18 @@ export function downloadCharacterPdf(character: Character): void {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8);
         doc.setTextColor(...INK);
-        doc.text(`${m.name} (${m.mistingName}) — ${unlocked ? 'Full' : 'Nascent'} • Vials: ${vials}`, M + 10, my);
+        doc.text(
+          `${m.name} (${m.mistingName}) — ${unlocked ? 'Full' : 'Nascent'} • Vials: ${vials}`,
+          M + 10,
+          my
+        );
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.2);
         doc.setTextColor(...MUTED);
-        const descLines = doc.splitTextToSize(unlocked ? m.allomancySummary : m.allomancyNascent, CW - 24);
+        const descLines = doc.splitTextToSize(
+          unlocked ? m.allomancySummary : m.allomancyNascent,
+          CW - 24
+        );
         doc.text(descLines[0], M + 10, my + 9);
         my += 20;
       });
@@ -458,19 +694,20 @@ export function downloadCharacterPdf(character: Character): void {
   }
 
   // Equipment & Currency + Goals
-  const midH = 210;
+  const midH = dualWorlds ? 175 : 210;
   const halfW = (CW - 10) / 2;
 
   // Left: Armor, Equipment & Currency
   drawBox(M, y2, halfW, midH, false);
   drawSectionHeader(
-    `Armor, Gear & Currency (${character.currency.primary} Boxings, ${character.currency.secondary} Clips)`,
+    `Armor, Gear & Currency (${character.currency.primary} ${setting.currencyPrimary}, ${character.currency.secondary} ${setting.currencySecondary})`,
     M,
     y2,
     halfW
   );
   let gy = y2 + 28;
   character.armor.forEach((a) => {
+    if (gy > y2 + midH - 10) return;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(...INK);
@@ -529,14 +766,14 @@ export function downloadCharacterPdf(character: Character): void {
 
   // Story, Appearance & Session Notes
   y2 += midH + 10;
-  const storyH = H - M - y2 - 16;
+  const storyH = Math.max(90, H - M - y2 - 16);
   drawBox(M, y2, CW, storyH, false);
   drawSectionHeader('Appearance, Backstory, Connections & Session Notes', M, y2, CW);
   let ny = y2 + 28;
   const storyBlocks = [
     { label: 'Appearance', text: character.appearance },
     { label: 'Personality', text: character.personality },
-    { label: 'Connections & Crew', text: character.connections },
+    { label: 'Connections & Allies', text: character.connections },
     { label: 'Backstory', text: character.backstory },
     { label: 'Session Notes', text: character.sessionNotes },
   ];
@@ -557,12 +794,21 @@ export function downloadCharacterPdf(character: Character): void {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.setTextColor(...MUTED);
-  doc.text('Cosmere Character Forge — Mistborn Campaign Setting (Page 2 of 2)', M, H - 14);
-  doc.text('Fast Turn: 2 Actions (First) • Slow Turn: 3 Actions (Second) • 1 Reaction/Round', W - M, H - 14, {
-    align: 'right',
-  });
+  doc.text(
+    `Cosmere Character Forge — ${isStormlight ? 'Stormlight Archive Campaign Setting' : 'Mistborn Campaign Setting'} (Page 2 of 2)`,
+    M,
+    H - 14
+  );
+  doc.text(
+    'Fast Turn: 2 Actions (First) • Slow Turn: 3 Actions (Second) • 1 Reaction/Round',
+    W - M,
+    H - 14,
+    { align: 'right' }
+  );
 
-  const safeFileName = (character.name || 'mistborn-character')
+  const safeFileName = (
+    character.name || (isStormlight ? 'stormlight-character' : 'mistborn-character')
+  )
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-');
   doc.save(`${safeFileName}-lv${character.level}-sheet.pdf`);

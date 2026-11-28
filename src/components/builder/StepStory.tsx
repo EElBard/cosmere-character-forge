@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { BookOpen, CheckCircle2, Plus, Target, Trash2 } from 'lucide-react';
 import type { Character } from '@/rules/core/types';
 
-const PURPOSE_PROMPTS = [
+const MISTBORN_PURPOSE_PROMPTS = [
   'Topple a corrupt Great House or Set syndicate from the shadows.',
   'Protect the innocent and bring honest justice to the Roughs.',
   'Uncover lost pre-Catacendre secrets and Cosmere lore.',
@@ -12,12 +12,28 @@ const PURPOSE_PROMPTS = [
   'Master my Metallic Arts and prove I am more than my bloodline.',
 ];
 
-const OBSTACLE_PROMPTS = [
+const STORMLIGHT_PURPOSE_PROMPTS = [
+  'Protect those who cannot protect themselves across the Shattered Plains.',
+  'Uncover the hidden truth behind the returning Desolation and Ghostbloods.',
+  'Seek freedom and dignity for every Singer and darkeyes bound in chains.',
+  'Push Roshar’s Fabrial science and surgical medicine to save lives.',
+  'Uphold honor and prove worthy of a Radiant spren bond.',
+];
+
+const MISTBORN_OBSTACLE_PROMPTS = [
   'Haunted by distrust — assumes every ally is hiding a knife.',
   'Reckless curiosity that pulls me straight into deadly traps.',
   'Stubborn pride that refuses to back down from a challenge.',
   'Hides deep guilt behind dry humor and clever masks.',
   'Quick to flare metals or draw steel before asking questions.',
+];
+
+const STORMLIGHT_OBSTACLE_PROMPTS = [
+  'Carries deep survivor’s guilt over comrades I could not save.',
+  'Hides painful truths behind clever masks and quiet misdirection.',
+  'Distrusts highlords and lighteyes after years of broken promises.',
+  'Torn between loyalty to ancient traditions and doing what is right.',
+  'Quick to leap headfirst into chasms and duels before thinking.',
 ];
 
 export function StepStory({
@@ -27,6 +43,9 @@ export function StepStory({
   character: Character;
   onChange: (next: Character) => void;
 }) {
+  const isStormlight = character.settingId === 'stormlight';
+  const purposePrompts = isStormlight ? STORMLIGHT_PURPOSE_PROMPTS : MISTBORN_PURPOSE_PROMPTS;
+  const obstaclePrompts = isStormlight ? STORMLIGHT_OBSTACLE_PROMPTS : MISTBORN_OBSTACLE_PROMPTS;
   const [newGoalTitle, setNewGoalTitle] = useState('');
   const [newGoalReward, setNewGoalReward] = useState('');
 
@@ -62,8 +81,10 @@ export function StepStory({
           <p className="text-sm text-secondary">
             In the Cosmere RPG, your <strong>Purpose</strong> (what drives you),{' '}
             <strong>Obstacle</strong> (your inner flaw), and <strong>Goals</strong> are active
-            mechanics: GMs raise the stakes when they come into play, and completing Goals unlocks
-            full Metallic Arts, rare allies, hideouts, and signature gear!
+            mechanics: GMs raise the stakes when they come into play, and completing Goals unlocks{' '}
+            {isStormlight
+              ? 'Radiant Ideals, Surgebinding, Shards, allies, and custom Fabrials!'
+              : 'full Metallic Arts, rare allies, hideouts, and signature gear!'}
           </p>
         </div>
       </div>
@@ -77,12 +98,12 @@ export function StepStory({
           <textarea
             id="char-purpose"
             className="textarea"
-            placeholder="Why did you leave safety behind for heists, mysteries, or revolution?"
+            placeholder="Why did you leave safety behind for adventure, justice, or discovery?"
             value={character.purpose}
             onChange={(e) => onChange({ ...character, purpose: e.target.value })}
           />
           <div className="flex-row" style={{ gap: '0.3rem' }}>
-            {PURPOSE_PROMPTS.map((p) => (
+            {purposePrompts.map((p) => (
               <button
                 key={p}
                 type="button"
@@ -108,7 +129,7 @@ export function StepStory({
             onChange={(e) => onChange({ ...character, obstacle: e.target.value })}
           />
           <div className="flex-row" style={{ gap: '0.3rem' }}>
-            {OBSTACLE_PROMPTS.map((o) => (
+            {obstaclePrompts.map((o) => (
               <button
                 key={o}
                 type="button"

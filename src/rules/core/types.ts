@@ -39,7 +39,19 @@ export type CoreSkillId =
   | 'persuasion'
   | 'survival';
 
-export type InvestedSkillId = 'allomancy' | 'feruchemy' | string;
+export type SurgeId =
+  | 'adhesion'
+  | 'gravitation'
+  | 'division'
+  | 'abrasion'
+  | 'progression'
+  | 'illumination'
+  | 'transformation'
+  | 'transportation'
+  | 'cohesion'
+  | 'tension';
+
+export type InvestedSkillId = 'allomancy' | 'feruchemy' | SurgeId | string;
 
 export type SkillId = CoreSkillId | InvestedSkillId;
 
@@ -53,6 +65,34 @@ export type ActionCost =
   | 'special'; // Special / Downtime
 
 export type MistbornEra = 'era1' | 'era2' | 'custom';
+export type StormlightEra = 'war_of_reckoning' | 'true_desolation' | 'custom';
+export type SettingEra = MistbornEra | StormlightEra;
+
+export type RadiantOrderId =
+  | 'windrunner'
+  | 'skybreaker'
+  | 'dustbringer'
+  | 'edgedancer'
+  | 'truthwatcher'
+  | 'lightweaver'
+  | 'elsecaller'
+  | 'willshaper'
+  | 'stoneward'
+  | 'bondsmith';
+
+export type SingerFormId =
+  | 'dullform'
+  | 'mateform'
+  | 'workform'
+  | 'artform'
+  | 'mediationform'
+  | 'nimbleform'
+  | 'warform'
+  | 'scholarform'
+  | 'envoyform'
+  | 'direform'
+  | 'stormform'
+  | 'nightform';
 
 export type MetalQuadrant = 'physical' | 'mental' | 'enhancement' | 'temporal';
 
@@ -92,16 +132,16 @@ export interface CharacterExpertise {
 export interface CharacterWeapon {
   id: string;
   name: string;
-  skill: 'light_weaponry' | 'heavy_weaponry' | 'athletics' | 'allomancy';
-  damageDie: string; // e.g. '1d6', '1d8', '2d6'
-  damageType: 'keen' | 'impact' | 'energy' | 'vital';
+  skill: 'light_weaponry' | 'heavy_weaponry' | 'athletics' | 'allomancy' | 'discipline' | SurgeId;
+  damageDie: string; // e.g. '1d6', '1d8', '2d6', '2d8'
+  damageType: 'keen' | 'impact' | 'energy' | 'vital' | 'spirit';
   range: string; // e.g. 'Melee', '30/120 ft.'
   traits: string[];
   expertTrait?: string;
   ammo?: number;
   maxAmmo?: number;
   equipped: boolean;
-  era?: MistbornEra[];
+  era?: SettingEra[];
   notes?: string;
 }
 
@@ -119,18 +159,52 @@ export interface CharacterItem {
   id: string;
   name: string;
   quantity: number;
-  category: 'gear' | 'vial' | 'metalmind' | 'medallion' | 'spike' | 'consumable';
+  category:
+    | 'gear'
+    | 'vial'
+    | 'metalmind'
+    | 'medallion'
+    | 'spike'
+    | 'fabrial'
+    | 'sphere'
+    | 'consumable';
   description?: string;
   metal?: MetalId;
   charges?: number;
   maxCharges?: number;
 }
 
+export interface CharacterFabrial {
+  id: string;
+  name: string;
+  fabrialType: 'augmenter' | 'conjoiner' | 'warning' | 'soulcaster' | 'utility';
+  effect: string;
+  charges: number;
+  maxCharges: number;
+  notes?: string;
+}
+
+export interface ShardbladeState {
+  owned: boolean;
+  type: 'radiant' | 'deadeye';
+  name: string;
+  form: string; // e.g., "Longsword", "Spear", "Greatsword", "Shield"
+  summoned: boolean;
+}
+
+export interface ShardplateState {
+  owned: boolean;
+  type: 'radiant' | 'deadeye';
+  equipped: boolean;
+  charges: number;
+  maxCharges: number;
+}
+
 export interface CharacterGoal {
   id: string;
   title: string;
   description: string;
-  type: 'personal' | 'metalborn' | 'organization' | 'story';
+  type: 'personal' | 'metalborn' | 'radiant' | 'organization' | 'story';
   stepsTotal: number;
   stepsCompleted: number;
   reward?: string;
@@ -210,8 +284,8 @@ export interface AdvancementEntry {
 export interface Character {
   id: string;
   version: number;
-  settingId: string; // 'mistborn' (extensible to 'stormlight', etc.)
-  era: MistbornEra;
+  settingId: string; // 'mistborn' | 'stormlight'
+  era: SettingEra;
   createdAt: string;
   updatedAt: string;
 
@@ -223,12 +297,14 @@ export interface Character {
   level: number;
 
   // Origins
-  ancestryId: string; // 'human' | 'kandra' | 'koloss_blooded'
+  ancestryId: string; // Mistborn: 'human' | 'kandra' | 'koloss_blooded' ; Stormlight: 'human' | 'singer'
   kandraBlessing?: KandraBlessingId;
   kandraDisguise?: KandraDisguise;
+  singerForm?: SingerFormId;
+  knownSingerForms?: SingerFormId[];
   culturalExpertises: string[];
 
-  // Paths & Powers
+  // Paths & Powers (Mistborn & Stormlight)
   startingPathId: string; // Heroic path id OR Metalborn path id
   metalbornPathId?: 'misting' | 'mistborn' | 'feruchemist' | 'ferring' | 'twinborn' | null;
   allomanticMetals: MetalId[]; // Selected / unlocked metals
@@ -236,6 +312,17 @@ export interface Character {
   allomanticUnlockedMetals: MetalId[]; // Metals with Full Power unlocked (vs Nascent)
   feruchemicalUnlockedMetals: MetalId[]; // Metals with constructed Metalminds (vs Nascent)
   powerDiscoveryMethod: 'chosen' | 'rolled' | 'none';
+
+  // Stormlight Radiant & Surgebinding state
+  radiantOrderId?: RadiantOrderId | null;
+  radiantIdeal?: number; // 0 = aspiring, 1–5 = Sworn Ideal
+  sprenName?: string;
+  sprenType?: string;
+  enlightenedSpren?: boolean; // Enlightened Truthwatcher (Sja-anat)
+  unlockedSurges?: SurgeId[];
+  shardblade?: ShardbladeState;
+  shardplate?: ShardplateState;
+  fabrials?: CharacterFabrial[];
 
   // Core Stats
   attributes: Attributes;
@@ -250,8 +337,8 @@ export interface Character {
   armor: CharacterArmor[];
   items: CharacterItem[];
   currency: {
-    primary: number; // Boxings (Era 1 & 2)
-    secondary: number; // Clips (10 clips = 1 boxing)
+    primary: number; // Boxings (Scadrial) or Marks (Roshar)
+    secondary: number; // Clips (Scadrial) or Chips (Roshar)
   };
 
   // Mistborn-specific Rewards
@@ -281,6 +368,8 @@ export interface Character {
     injuries: CharacterInjury[];
     allomancyState: Record<string, AllomancyTracker>;
     feruchemyState: Record<string, MetalmindTracker>;
+    infusedSpheres?: number;
+    stormlightActive?: boolean;
   };
 
   // Level-up history

@@ -10,8 +10,10 @@ import {
   getSkillModifier,
   getStartingPathGrantedSkills,
 } from '@/rules/core/rules';
-import { INVESTED_SKILLS, SKILLS_BY_REALM } from '@/rules/core/skills';
+import { INVESTED_SKILLS, SKILLS_BY_REALM, SURGE_SKILLS } from '@/rules/core/skills';
 import { EXPERTISE_SUGGESTIONS } from '@/rules/settings/mistborn/cultures';
+import { STORMLIGHT_EXPERTISE_SUGGESTIONS } from '@/rules/settings/stormlight/cultures';
+import { getUnlockedSurgesForCharacter } from '@/rules/settings/registry';
 
 function makeExpertiseId(): string {
   return `exp_${nanoid(8)}`;
@@ -210,10 +212,14 @@ export function StepSkillsExpertises({
       {/* 3-Realm Skills Grid */}
       <div className="realms-grid">
         {(['physical', 'cognitive', 'spiritual'] as Realm[]).map((realm) => {
+          const unlockedSurges = getUnlockedSurgesForCharacter(character)
+            .map((sId) => SURGE_SKILLS[sId])
+            .filter((s) => s && s.realm === realm);
           const realmSkills = [
             ...SKILLS_BY_REALM[realm],
             ...(realm === 'cognitive' && hasAllomancy ? [INVESTED_SKILLS.allomancy] : []),
             ...(realm === 'cognitive' && hasFeruchemy ? [INVESTED_SKILLS.feruchemy] : []),
+            ...unlockedSurges,
           ];
 
           return (
@@ -365,26 +371,48 @@ export function StepSkillsExpertises({
         )}
 
         <div className="grid-2">
-          {EXPERTISE_SUGGESTIONS.filter(
-            (ex) => !ex.era || character.era === 'custom' || ex.era.includes(character.era)
-          ).map((ex) => {
-            const active = character.expertises.some((e) => e.name === ex.name);
-            return (
-              <button
-                key={ex.name}
-                type="button"
-                className="selectable-card stack-xs"
-                data-selected={active ? 'true' : 'false'}
-                onClick={() => toggleExpertise(ex.name, ex.category, ex.description)}
-              >
-                <div className="flex-between" style={{ width: '100%' }}>
-                  <strong className="text-sm">{ex.name}</strong>
-                  <span className="tag">{ex.category}</span>
-                </div>
-                <span className="text-xs text-secondary">{ex.description}</span>
-              </button>
-            );
-          })}
+          {character.settingId === 'stormlight'
+            ? STORMLIGHT_EXPERTISE_SUGGESTIONS.map((ex) => {
+                const active = character.expertises.some((e) => e.name === ex.name);
+                return (
+                  <button
+                    key={ex.name}
+                    type="button"
+                    className="selectable-card stack-xs"
+                    data-selected={active ? 'true' : 'false'}
+                    onClick={() => toggleExpertise(ex.name, ex.category, ex.notes)}
+                  >
+                    <div className="flex-between" style={{ width: '100%' }}>
+                      <strong className="text-sm">{ex.name}</strong>
+                      <span className="tag">{ex.category}</span>
+                    </div>
+                    <span className="text-xs text-secondary">{ex.notes}</span>
+                  </button>
+                );
+              })
+            : EXPERTISE_SUGGESTIONS.filter(
+                (ex) =>
+                  !ex.era ||
+                  character.era === 'custom' ||
+                  (ex.era as string[]).includes(character.era)
+              ).map((ex) => {
+                const active = character.expertises.some((e) => e.name === ex.name);
+                return (
+                  <button
+                    key={ex.name}
+                    type="button"
+                    className="selectable-card stack-xs"
+                    data-selected={active ? 'true' : 'false'}
+                    onClick={() => toggleExpertise(ex.name, ex.category, ex.description)}
+                  >
+                    <div className="flex-between" style={{ width: '100%' }}>
+                      <strong className="text-sm">{ex.name}</strong>
+                      <span className="tag">{ex.category}</span>
+                    </div>
+                    <span className="text-xs text-secondary">{ex.description}</span>
+                  </button>
+                );
+              })}
         </div>
 
         <div className="flex-row">

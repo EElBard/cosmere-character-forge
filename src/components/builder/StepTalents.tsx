@@ -2,19 +2,27 @@
 
 import React, { useMemo, useState } from 'react';
 import { BookOpen, Check, Lock, Sparkles } from 'lucide-react';
-import type { Character } from '@/rules/core/types';
+import type { Character, RadiantOrderId } from '@/rules/core/types';
 import {
   computeDerivedStats,
   getLevelBudgets,
   getStartingPathKeyTalent,
 } from '@/rules/core/rules';
 import {
-  ALL_MISTBORN_TALENTS,
-  checkTalentEligibility,
   MISTBORN_HEROIC_PATHS,
   MISTBORN_METALBORN_PATHS,
-  TALENTS_MAP,
 } from '@/rules/settings/mistborn';
+import {
+  RADIANT_ORDERS_MAP,
+  STORMLIGHT_HEROIC_PATHS,
+  STORMLIGHT_RADIANT_ORDERS,
+} from '@/rules/settings/stormlight';
+import {
+  checkAnyTalentEligibility,
+  getAllTalentsForSetting,
+  getTalentById,
+  getUnlockedSurgesForCharacter,
+} from '@/rules/settings/registry';
 import type { TalentDefinition } from '@/rules/settings/types';
 
 export function StepTalents({
@@ -24,9 +32,10 @@ export function StepTalents({
   character: Character;
   onChange: (next: Character) => void;
 }) {
-  const [tab, setTab] = useState<'recommended' | 'heroic' | 'metalborn' | 'metals' | 'ancestry'>(
-    'recommended'
-  );
+  const isStormlight = character.settingId === 'stormlight';
+  const [tab, setTab] = useState<
+    'recommended' | 'heroic' | 'invested' | 'trees' | 'ancestry'
+  >('recommended');
   const [search, setSearch] = useState('');
 
   const stats = computeDerivedStats(character);
@@ -40,6 +49,7 @@ export function StepTalents({
   const autoAncestryTalents = useMemo(() => {
     if (character.ancestryId === 'kandra') return ['natural_form', 'kandra_disguise'];
     if (character.ancestryId === 'koloss_blooded') return ['koloss_stamina'];
+    if (character.ancestryId === 'singer') return ['change_form'];
     return [];
   }, [character.ancestryId]);
 
@@ -47,6 +57,11 @@ export function StepTalents({
   const totalPickBudget = budgets.regularTalentsTotal + budgets.ancestryBonusTalentsTotal;
   const pickedCount = character.talents.filter((t) => !autoAncestryTalents.includes(t)).length;
   const remainingTalents = totalPickBudget - pickedCount;
+
+  const settingTalents = useMemo(
+    () => getAllTalentsForSetting(character.settingId),
+    [character.settingId]
+  );
 
   const toggleTalent = (t: TalentDefinition) => {
     if (t.id === startingKey || autoAncestryTalents.includes(t.id)) return;
@@ -57,15 +72,15 @@ export function StepTalents({
       return;
     }
 
-    const check = checkTalentEligibility(t, character);
+    const check = checkAnyTalentEligibility(t, character);
     if (!check.eligible || remainingTalents <= 0) return;
 
-    // If multiclassing into a Metalborn key talent later (Lv 2+), wire up the Metalborn path & skill!
     let nextChar: Character = {
       ...character,
       talents: [...character.talents, t.id],
     };
 
+    // Mistborn multiclassing key talents
     if (t.id === 'misting_snap' && !character.metalbornPathId) {
       nextChar = {
         ...nextChar,
@@ -94,6 +109,51 @@ export function StepTalents({
       };
     }
 
+    // Stormlight Radiant Ideal key talents
+    if (t.id.endsWith('_first_ideal')) {
+      const orderId = t.id.replace('_first_ideal', '') as RadiantOrderId;
+      const orderDef = RADIANT_ORDERS_MAP[orderId];
+      if (orderDef) {
+        nextChar = {
+          ...nextChar,
+          radiantOrderId: orderId,
+          radiantIdeal: Math.max(1, nextChar.radiantIdeal ?? 0),
+          sprenType: orderDef.sprenType,
+          unlockedSurges: [...orderDef.surges],
+        };
+      }
+    } else if (t.id.endsWith('_second_ideal')) {
+      nextChar = { ...nextChar, radiantIdeal: Math.max(2, nextChar.radiantIdeal ?? 0) };
+    } else if (t.id.endsWith('_third_ideal')) {
+      nextChar = {
+        ...nextChar,
+        radiantIdeal: Math.max(3, nextChar.radiantIdeal ?? 0),
+        shardblade: nextChar.shardblade?.owned
+          ? nextChar.shardblade
+          : {
+              owned: true,
+              type: 'radiant',
+              name: nextChar.sprenName || 'Radiant Blade',
+              form: 'Longsword',
+              summoned: false,
+            },
+      };
+    } else if (t.id.endsWith('_fourth_ideal')) {
+      nextChar = {
+        ...nextChar,
+        radiantIdeal: Math.max(4, nextChar.radiantIdeal ?? 0),
+        shardplate: nextChar.shardplate?.owned
+          ? nextChar.shardplate
+          : {
+              owned: true,
+              type: 'radiant',
+              equipped: false,
+              charges: 4,
+              maxCharges: 4,
+            },
+      };
+    }
+
     const nextDerived = computeDerivedStats(nextChar);
     onChange({
       ...nextChar,
@@ -108,7 +168,9 @@ export function StepTalents({
 
   const filteredTalents = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return ALL_MISTBORN_TALENTS.filter((t) => {
+    const surges = getUnlockedSurgesForCharacter(character);
+
+    return settingTalents.filter((t) => {
       if (q) {
         const match =
           t.name.toLowerCase().includes(q) ||
@@ -119,10 +181,20 @@ export function StepTalents({
       }
 
       if (tab === 'heroic') return t.category === 'heroic';
-      if (tab === 'metalborn') return t.category === 'metalborn';
-      if (tab === 'metals') {
+      if (tab === 'invested') {
+        return isStormlight ? t.category === 'radiant' : t.category === 'metalborn';
+      }
+      if (tab === 'trees') {
+        if (isStormlight) {
+          if (t.category !== 'surge') return false;
+          if (surges.length === 0) return true;
+          return Boolean(t.prerequisites.surge && surges.includes(t.prerequisites.surge));
+        }
         if (t.category !== 'allomancy' && t.category !== 'feruchemy') return false;
-        const metalId = t.treeId.replace('metal_', '').replace('_allomancy', '').replace('_feruchemy', '');
+        const metalId = t.treeId
+          .replace('metal_', '')
+          .replace('_allomancy', '')
+          .replace('_feruchemy', '');
         return (
           character.allomanticMetals.includes(metalId as never) ||
           character.feruchemicalMetals.includes(metalId as never)
@@ -130,23 +202,31 @@ export function StepTalents({
       }
       if (tab === 'ancestry') return t.category === 'ancestry';
 
-      // 'recommended' tab: shows eligible talents + key talents of all Heroic paths + user's metal trees
       const isOwned = character.talents.includes(t.id);
-      const elig = checkTalentEligibility(t, character).eligible;
+      const elig = checkAnyTalentEligibility(t, character).eligible;
       return isOwned || elig;
     });
-  }, [tab, search, character]);
+  }, [tab, search, character, settingTalents, isStormlight]);
 
   const unlockedPathsSummary = useMemo(() => {
     const names: string[] = [];
-    MISTBORN_HEROIC_PATHS.forEach((p) => {
+    const heroicList = isStormlight ? STORMLIGHT_HEROIC_PATHS : MISTBORN_HEROIC_PATHS;
+    heroicList.forEach((p) => {
       if (character.talents.includes(p.keyTalentId)) names.push(p.name);
     });
-    MISTBORN_METALBORN_PATHS.forEach((p) => {
-      if (character.talents.includes(p.keyTalentId)) names.push(p.name);
-    });
-    return names;
-  }, [character.talents]);
+    if (isStormlight) {
+      STORMLIGHT_RADIANT_ORDERS.forEach((o) => {
+        if (character.talents.includes(`${o.id}_first_ideal`) || character.radiantOrderId === o.id) {
+          names.push(o.name.replace(' (GM-Approved)', ''));
+        }
+      });
+    } else {
+      MISTBORN_METALBORN_PATHS.forEach((p) => {
+        if (character.talents.includes(p.keyTalentId)) names.push(p.name);
+      });
+    }
+    return Array.from(new Set(names));
+  }, [character.talents, character.radiantOrderId, isStormlight]);
 
   return (
     <div className="stack-lg">
@@ -157,9 +237,10 @@ export function StepTalents({
           <p className="text-sm text-secondary">
             Every character gets their Starting Path’s <strong>Key Talent</strong> at Level 1 plus{' '}
             <strong>1 Talent every level</strong> — and Ancestry Bonus Talents at Levels{' '}
-            <strong>1 (Humans), 6, 11, and 16</strong>. Want a Coinshot who is ALSO a Gunslinger
-            and an Investigator? Just pick the Key Talents of Warrior (<em>Vigilant Stance</em>) or
-            Agent (<em>Opportunist</em>) right here — zero multiclass penalty!
+            <strong>1 (Humans), 6, 11, and 16</strong>.{' '}
+            {isStormlight
+              ? 'Blend Soldier + Surgeon + Windrunner, or Spy + Lightweaver, or Artifabrian + Shardbearer — zero multiclass penalty!'
+              : 'Blend Coinshot + Gunslinger + Investigator freely — zero multiclass penalty!'}
           </p>
         </div>
       </div>
@@ -203,7 +284,7 @@ export function StepTalents({
 
         <div className="flex-row" style={{ gap: '0.35rem' }}>
           {character.talents.map((tid) => {
-            const def = TALENTS_MAP[tid];
+            const def = getTalentById(tid, character.settingId);
             if (!def) return null;
             const locked = tid === startingKey || autoAncestryTalents.includes(tid);
             return (
@@ -229,8 +310,8 @@ export function StepTalents({
             [
               { id: 'recommended', label: 'Available Now' },
               { id: 'heroic', label: 'Heroic Paths (6)' },
-              { id: 'metalborn', label: 'Metalborn Paths' },
-              { id: 'metals', label: 'My Metal Trees' },
+              { id: 'invested', label: isStormlight ? 'Radiant Orders' : 'Metalborn Paths' },
+              { id: 'trees', label: isStormlight ? 'Surge Trees' : 'My Metal Trees' },
               { id: 'ancestry', label: 'Ancestry Trees' },
             ] as const
           ).map((item) => (
@@ -260,7 +341,7 @@ export function StepTalents({
         {filteredTalents.map((t) => {
           const owned = character.talents.includes(t.id);
           const lockedStart = t.id === startingKey || autoAncestryTalents.includes(t.id);
-          const check = checkTalentEligibility(t, character);
+          const check = checkAnyTalentEligibility(t, character);
           const disabled = !owned && (!check.eligible || remainingTalents <= 0);
 
           return (
@@ -309,7 +390,9 @@ export function StepTalents({
                 </div>
               )}
               {lockedStart && (
-                <div className="text-xs text-muted">Granted automatically by Starting Path / Ancestry</div>
+                <div className="text-xs text-muted">
+                  Granted automatically by Starting Path / Ancestry
+                </div>
               )}
             </button>
           );

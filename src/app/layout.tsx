@@ -26,9 +26,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Cosmere Character Forge — Mistborn RPG Character Builder & Live Sheet',
+  title: 'Cosmere Character Forge — Mistborn & Stormlight RPG Character Builder & Live Sheet',
   description:
-    'Build any Cosmere RPG Mistborn character at any level with zero prior rules knowledge. Interactive tabletop play sheet, Allomancy & Feruchemy tracker, Plot Die roller, printable PDF export, and instant share links.',
+    'Build any Cosmere RPG character for Mistborn (Scadrial) or The Stormlight Archive (Roshar) at any level with zero prior rules knowledge. Interactive tabletop play sheet, Knights Radiant Surges, Singer Forms, Allomancy & Feruchemy tracker, Plot Die roller, printable PDF export, and instant share links.',
 };
 
 export const viewport: Viewport = {

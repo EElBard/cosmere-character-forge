@@ -1,7 +1,7 @@
-import { AttributeKey, CoreSkillId, Realm } from './types';
+import { AttributeKey, CoreSkillId, Realm, SurgeId } from './types';
 
 export interface SkillDefinition {
-  id: CoreSkillId | 'allomancy' | 'feruchemy';
+  id: CoreSkillId | 'allomancy' | 'feruchemy' | SurgeId;
   name: string;
   attribute: AttributeKey;
   attributeShort: 'STR' | 'SPD' | 'INT' | 'WIL' | 'AWA' | 'PRE';
@@ -311,10 +311,171 @@ export const INVESTED_SKILLS: Record<'allomancy' | 'feruchemy', SkillDefinition>
   },
 };
 
+export const SURGE_SKILLS: Record<SurgeId, SkillDefinition> = {
+  // PHYSICAL SURGES
+  tension: {
+    id: 'tension',
+    name: 'Tension',
+    attribute: 'strength',
+    attributeShort: 'STR',
+    realm: 'physical',
+    isInvested: true,
+    shortDesc: 'Alter the rigidity of objects — turn cloth into steel shields or soften armor.',
+    beginnerExamples: [
+      'Harden a cloak into an unbreakable barrier against arrows',
+      'Turn a rope into a rigid bridge or weapon',
+      'Soften an enemy’s stone barricade or stiffen loose sand',
+    ],
+    typicalUse: 'Uses Strength (STR). Wielded by Stonewards and Bondsmiths.',
+  },
+  abrasion: {
+    id: 'abrasion',
+    name: 'Abrasion',
+    attribute: 'speed',
+    attributeShort: 'SPD',
+    realm: 'physical',
+    isInvested: true,
+    shortDesc: 'Eliminate or heighten friction — skate effortlessly across battlefields or slick weapons.',
+    beginnerExamples: [
+      'Glide across stone floors at blistering speed without slowing',
+      'Slip free from restraints or grapples effortlessly',
+      'Remove friction beneath a charging foe to send them sprawling',
+    ],
+    typicalUse: 'Uses Speed (SPD). Wielded by Dustbringers and Edgedancers.',
+  },
+
+  // COGNITIVE SURGES
+  division: {
+    id: 'division',
+    name: 'Division',
+    attribute: 'intellect',
+    attributeShort: 'INT',
+    realm: 'cognitive',
+    isInvested: true,
+    shortDesc: 'Unbind matter — ignite, corrode, decay, and shatter stone, armor, or foes.',
+    beginnerExamples: [
+      'Turn a locked iron gate to crumbling rust with a touch',
+      'Unleash searing decay against an enemy in melee or range',
+      'Burn patterns through barricades and siege defenses',
+    ],
+    typicalUse: 'Uses Intellect (INT). Wielded by Skybreakers and Dustbringers.',
+  },
+  transportation: {
+    id: 'transportation',
+    name: 'Transportation',
+    attribute: 'intellect',
+    attributeShort: 'INT',
+    realm: 'cognitive',
+    isInvested: true,
+    shortDesc: 'Peer into Shadesmar, blink across short gaps, and eventually cross between Realms.',
+    beginnerExamples: [
+      'Peer into the Cognitive Realm to detect hidden spren or souls',
+      'Step across short distances through Shadesmar to bypass walls',
+      'Open an Elsegate to transport allies between Physical and Cognitive Realms',
+    ],
+    typicalUse: 'Uses Intellect (INT). Wielded by Elsecallers and Willshapers.',
+  },
+  cohesion: {
+    id: 'cohesion',
+    name: 'Cohesion',
+    attribute: 'willpower',
+    attributeShort: 'WIL',
+    realm: 'cognitive',
+    isInvested: true,
+    shortDesc: 'Shape solid stone like wet clay — raise cover, sink foes, or pass through rock.',
+    beginnerExamples: [
+      'Mold a stone parapet for instant cover during an arrow volley',
+      'Liquefy rock under an adversary’s boots to restrain them',
+      'Part a stone prison wall cleanly without leaving a crack',
+    ],
+    typicalUse: 'Uses Willpower (WIL). Wielded by Willshapers and Stonewards.',
+  },
+  transformation: {
+    id: 'transformation',
+    name: 'Transformation',
+    attribute: 'willpower',
+    attributeShort: 'WIL',
+    realm: 'cognitive',
+    isInvested: true,
+    shortDesc: 'Soulcast objects into one of the Ten Essences — air, smoke, fire, crystal, flesh, or stone.',
+    beginnerExamples: [
+      'Soulcast a wall of wood into harmless smoke to breach a stronghold',
+      'Turn stone rubble into breathable air, food, or roaring flame',
+      'Persuade an enemy’s weapon or shield into brittle glass or crystal',
+    ],
+    typicalUse: 'Uses Willpower (WIL). Wielded by Lightweavers and Elsecallers.',
+  },
+
+  // SPIRITUAL SURGES
+  gravitation: {
+    id: 'gravitation',
+    name: 'Gravitation',
+    attribute: 'awareness',
+    attributeShort: 'AWA',
+    realm: 'spiritual',
+    isInvested: true,
+    shortDesc: 'Redirect gravity with Lashings — soar through the skies or launch foes skyward.',
+    beginnerExamples: [
+      'Lash yourself upward to fly across chasms on the Shattered Plains',
+      'Walk effortlessly along walls and ceilings during an infiltration',
+      'Lash a heavy boulder or charging enemy straight into the sky',
+    ],
+    typicalUse: 'Uses Awareness (AWA). Wielded by Windrunners and Skybreakers.',
+  },
+  progression: {
+    id: 'progression',
+    name: 'Progression',
+    attribute: 'awareness',
+    attributeShort: 'AWA',
+    realm: 'spiritual',
+    isInvested: true,
+    shortDesc: 'Channel Regrowth to heal wounds and injuries, or accelerate plant growth instantaneously.',
+    beginnerExamples: [
+      'Mend a dying comrade’s vicious injury in seconds with Regrowth',
+      'Sprout grasping vines from a seed to entangle pursuing foes',
+      'Restore a withered orchard or grow cover on barren rock',
+    ],
+    typicalUse: 'Uses Awareness (AWA). Wielded by Edgedancers and Truthwatchers.',
+  },
+  adhesion: {
+    id: 'adhesion',
+    name: 'Adhesion',
+    attribute: 'presence',
+    attributeShort: 'PRE',
+    realm: 'spiritual',
+    isInvested: true,
+    shortDesc: 'Bind objects together with Full Lashings, deflect arrows with Reverse Lashings, or forge Spiritual bonds.',
+    beginnerExamples: [
+      'Glue a foe’s boots or weapons fast to the stone floor',
+      'Use a Reverse Lashing on your shield to pull enemy arrows off-course',
+      'Create a vacuum seal or forge temporary Spiritual Connection',
+    ],
+    typicalUse: 'Uses Presence (PRE). Wielded by Windrunners and Bondsmiths.',
+  },
+  illumination: {
+    id: 'illumination',
+    name: 'Illumination',
+    attribute: 'presence',
+    attributeShort: 'PRE',
+    realm: 'spiritual',
+    isInvested: true,
+    shortDesc: 'Weave lifelike illusions of sight and sound — disguises, decoys, maps, and distractions.',
+    beginnerExamples: [
+      'Adopt a flawless Lightwoven disguise to infiltrate a Highprince’s tent',
+      'Project a roaring chasmfiend decoy to scatter enemy scouts',
+      'Craft glowing 3D tactical battle maps or muffle your party’s footsteps',
+    ],
+    typicalUse: 'Uses Presence (PRE). Wielded by Lightweavers and Truthwatchers.',
+  },
+};
+
+export const SURGE_SKILLS_LIST: SkillDefinition[] = Object.values(SURGE_SKILLS);
+
 export const ALL_SKILLS_MAP: Record<string, SkillDefinition> = Object.fromEntries([
   ...CORE_SKILLS.map((s) => [s.id, s]),
   ['allomancy', INVESTED_SKILLS.allomancy],
   ['feruchemy', INVESTED_SKILLS.feruchemy],
+  ...SURGE_SKILLS_LIST.map((s) => [s.id, s]),
 ]);
 
 export const SKILLS_BY_REALM: Record<Realm, SkillDefinition[]> = {
@@ -329,5 +490,5 @@ export const DIFFICULTY_LADDER = [
   { dc: 15, label: 'Moderate', desc: 'Standard heroic challenge — the most common DC.' },
   { dc: 20, label: 'Hard', desc: 'Demanding feat requiring strong skill or teamwork.' },
   { dc: 25, label: 'Formidable', desc: 'Master-level feat pushing human limits.' },
-  { dc: 30, label: 'Legendary', desc: 'Mythic accomplishment worthy of Kelsier or Vin.' },
+  { dc: 30, label: 'Legendary', desc: 'Mythic accomplishment worthy of Kelsier or Kaladin.' },
 ];

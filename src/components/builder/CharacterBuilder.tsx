@@ -48,6 +48,7 @@ export function CharacterBuilder() {
   useEffect(() => {
     let active = true;
     const editId = searchParams?.get('id');
+    const initSetting = searchParams?.get('setting');
     Promise.resolve().then(() => {
       if (!active) return;
       if (editId) {
@@ -55,6 +56,8 @@ export function CharacterBuilder() {
         if (existing) {
           setCharacter(existing);
         }
+      } else if (initSetting === 'stormlight') {
+        setCharacter(createBlankCharacter(nanoid(12), 'stormlight'));
       }
       setLoaded(true);
     });
@@ -78,7 +81,11 @@ export function CharacterBuilder() {
     const stats = computeDerivedStats(character);
     const finalized: Character = {
       ...character,
-      name: character.name.trim() || 'Unnamed Scadrian Hero',
+      name:
+        character.name.trim() ||
+        (character.settingId === 'stormlight'
+          ? 'Unnamed Rosharan Hero'
+          : 'Unnamed Scadrian Hero'),
       live: {
         ...character.live,
         currentHealth: Math.min(character.live.currentHealth || stats.maxHealth, stats.maxHealth),
@@ -129,16 +136,23 @@ export function CharacterBuilder() {
     }
   };
 
+  const isStormlight = character.settingId === 'stormlight';
+  const stepList = BUILDER_STEPS.map((s) =>
+    s.id === 'paths'
+      ? { ...s, title: isStormlight ? 'Path & Radiance' : 'Path & Metals' }
+      : s
+  );
+
   return (
     <div className="container" style={{ paddingBlock: '1.25rem 3.5rem' }}>
       {/* Builder Top Heading + Quick Save */}
       <div className="flex-between" style={{ marginBottom: '0.65rem' }}>
         <div>
           <h1 style={{ fontSize: 'clamp(1.3rem, 2.5vw, 1.85rem)' }}>
-            Mistborn Character Forge
+            {isStormlight ? 'Stormlight Character Forge' : 'Mistborn Character Forge'}
           </h1>
           <p className="text-xs text-secondary">
-            Step {step + 1} of {BUILDER_STEPS.length}: <strong>{BUILDER_STEPS[step].title}</strong>
+            Step {step + 1} of {stepList.length}: <strong>{stepList[step].title}</strong>
           </p>
         </div>
 
@@ -164,7 +178,7 @@ export function CharacterBuilder() {
 
       {/* Clickable 9-Step Navigation Strip */}
       <nav className="stepper-bar" aria-label="Character creation steps">
-        {BUILDER_STEPS.map((s, idx) => (
+        {stepList.map((s, idx) => (
           <button
             key={s.id}
             type="button"
@@ -213,20 +227,20 @@ export function CharacterBuilder() {
             </button>
 
             <span className="text-xs text-muted font-mono">
-              {step + 1} / {BUILDER_STEPS.length}
+              {step + 1} / {stepList.length}
             </span>
 
-            {step < BUILDER_STEPS.length - 1 ? (
+            {step < stepList.length - 1 ? (
               <button
                 type="button"
                 id="btn-next-step"
                 className="btn btn-primary"
                 onClick={() => {
-                  setStep((s) => Math.min(BUILDER_STEPS.length - 1, s + 1));
+                  setStep((s) => Math.min(stepList.length - 1, s + 1));
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               >
-                Next: {BUILDER_STEPS[step + 1].title} <ChevronRight size={16} />
+                Next: {stepList[step + 1].title} <ChevronRight size={16} />
               </button>
             ) : (
               <button

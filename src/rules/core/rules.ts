@@ -6,6 +6,7 @@ import {
   KandraBlessingId,
   LevelBudgets,
   MetalId,
+  SingerFormId,
 } from './types';
 import { ALL_SKILLS_MAP } from './skills';
 
@@ -138,6 +139,162 @@ export const KANDRA_BLESSINGS: Record<
     attributeBonus: {},
     maxBonus: {},
     deflectBonus: 1,
+  },
+};
+
+// ============================================================================
+// Singer Forms (Stormlight Handbook Chapter 2)
+// ============================================================================
+
+export interface SingerFormDefinition {
+  id: SingerFormId;
+  name: string;
+  group: 'base' | 'resolve' | 'finesse' | 'wisdom' | 'unity' | 'power';
+  spren: string;
+  shortBenefit: string;
+  description: string;
+  attributeBonus: Partial<Attributes>;
+  carapaceDeflect: number;
+  grantsInvestiture?: boolean;
+  specialAction?: string;
+}
+
+export const SINGER_FORMS: Record<SingerFormId, SingerFormDefinition> = {
+  dullform: {
+    id: 'dullform',
+    name: 'Dullform',
+    group: 'base',
+    spren: 'No specialized spren',
+    shortBenefit: 'Baseline unobtrusive form — blend easily into human crowds.',
+    description:
+      'The unbonded baseline form of Singers. Quiet, unassuming, and free of spren-driven passions.',
+    attributeBonus: {},
+    carapaceDeflect: 0,
+  },
+  mateform: {
+    id: 'mateform',
+    name: 'Mateform',
+    group: 'base',
+    spren: 'Lifespren',
+    shortBenefit: 'Presence +1; warm empathy & social rapport.',
+    description:
+      'Joyful, passionate form dedicated to community, bonding, and family.',
+    attributeBonus: { presence: 1 },
+    carapaceDeflect: 0,
+  },
+  workform: {
+    id: 'workform',
+    name: 'Workform',
+    group: 'resolve',
+    spren: 'Gravitationspren',
+    shortBenefit: 'Willpower +1; ignore Exhausted penalties; pass unnoticed as parshman.',
+    description:
+      'Rugged laborer form with modest carapace ridges, tireless endurance, and quiet determination.',
+    attributeBonus: { willpower: 1 },
+    carapaceDeflect: 0,
+  },
+  warform: {
+    id: 'warform',
+    name: 'Warform',
+    group: 'resolve',
+    spren: 'Painspren',
+    shortBenefit: 'Strength +1, Carapace Deflect 1, effortless chasm jumps up to Movement Rate.',
+    description:
+      'Armored red-and-black carapace built for battle on the Shattered Plains — leaping chasms without needing an Athletics test.',
+    attributeBonus: { strength: 1 },
+    carapaceDeflect: 1,
+  },
+  nimbleform: {
+    id: 'nimbleform',
+    name: 'Nimbleform',
+    group: 'finesse',
+    spren: 'Windspren',
+    shortBenefit: 'Speed +1; agile reflexes & advantage on Acrobatics/Stealth setups.',
+    description:
+      'Slender, quick-footed form attuned to nimble maneuvers, scouting, and swift escapes.',
+    attributeBonus: { speed: 1 },
+    carapaceDeflect: 0,
+  },
+  artform: {
+    id: 'artform',
+    name: 'Artform',
+    group: 'finesse',
+    spren: 'Creationspren',
+    shortBenefit: 'Awareness +1; heightened artistry, Crafting & performance sensitivity.',
+    description:
+      'Graceful, expressive form tuned to music, stonework, painting, and fine craftsmanship.',
+    attributeBonus: { awareness: 1 },
+    carapaceDeflect: 0,
+  },
+  mediationform: {
+    id: 'mediationform',
+    name: 'Mediationform',
+    group: 'wisdom',
+    spren: 'Logic / Gloryspren',
+    shortBenefit: 'Presence +1; calm hostility and read hidden intentions.',
+    description:
+      'Diplomatic Listener form prized for settling disputes and navigating tense councils.',
+    attributeBonus: { presence: 1 },
+    carapaceDeflect: 0,
+  },
+  scholarform: {
+    id: 'scholarform',
+    name: 'Scholarform',
+    group: 'wisdom',
+    spren: 'Logicspren',
+    shortBenefit: 'Intellect +1; sharp recall and study of Lore & Fabrials.',
+    description:
+      'Analytical form granting razor-focused study, deduction, and scholarly curiosity.',
+    attributeBonus: { intellect: 1 },
+    carapaceDeflect: 0,
+  },
+  envoyform: {
+    id: 'envoyform',
+    name: 'Envoyform',
+    group: 'unity',
+    spren: 'Connection spren (Regal)',
+    shortBenefit: 'Intellect +1, Presence +1; natively understand & speak every Rosharan language.',
+    description:
+      'A specialized Regal form of diplomacy and Connection that bridges cultures across Roshar.',
+    attributeBonus: { intellect: 1, presence: 1 },
+    carapaceDeflect: 0,
+  },
+  direform: {
+    id: 'direform',
+    name: 'Direform',
+    group: 'power',
+    spren: 'Voidspren (Form of Power)',
+    shortBenefit: 'Strength +2, Heavy Carapace Deflect 2; towering armored juggernaut.',
+    description:
+      'A Form of Power encased in massive bony plating, shrugging off arrows and crushing lines.',
+    attributeBonus: { strength: 2 },
+    carapaceDeflect: 2,
+    grantsInvestiture: true,
+  },
+  stormform: {
+    id: 'stormform',
+    name: 'Stormform',
+    group: 'power',
+    spren: 'Stormspren (Form of Power)',
+    shortBenefit: 'Strength +1, Speed +1, Carapace Deflect 1; unleash 2d8 energy lightning (60 ft., Discipline).',
+    description:
+      'Crackling with red lightning from the Everstorm! Spend 1 Focus for a ranged Discipline attack (60 ft., 2d8 energy — scales to 2d10 at Rank 4 and 2d12 at Rank 5) that leaves targets Disoriented.',
+    attributeBonus: { strength: 1, speed: 1 },
+    carapaceDeflect: 1,
+    grantsInvestiture: true,
+    specialAction: 'Unleash Lightning (▶, 1 Focus): Ranged Discipline attack (60 ft.) dealing 2d8 energy damage + Disoriented.',
+  },
+  nightform: {
+    id: 'nightform',
+    name: 'Nightform',
+    group: 'power',
+    spren: 'Voidspren (Form of Power)',
+    shortBenefit: 'Intellect +1, Awareness +1; prophetic glimpses & Plot Die insight.',
+    description:
+      'A rare prophetic Form of Power attuned to shadows, hidden truths, and glimpses of possible futures.',
+    attributeBonus: { intellect: 1, awareness: 1 },
+    carapaceDeflect: 0,
+    grantsInvestiture: true,
   },
 };
 
@@ -287,6 +444,22 @@ export function getEffectiveAttributes(character: Character): {
     }
   }
 
+  // Apply Singer Form active attribute bonuses (Stormlight Archive)
+  if (character.ancestryId === 'singer' && character.singerForm) {
+    const form = SINGER_FORMS[character.singerForm];
+    if (form) {
+      (Object.keys(form.attributeBonus) as AttributeKey[]).forEach((k) => {
+        effective[k] += form.attributeBonus[k] ?? 0;
+      });
+    }
+  }
+
+  // Apply equipped Shardplate (+2 Strength & +2 Speed!)
+  if (character.shardplate?.owned && character.shardplate?.equipped) {
+    effective.strength += 2;
+    effective.speed += 2;
+  }
+
   return { effective, caps };
 }
 
@@ -329,9 +502,15 @@ export function computeDerivedStats(character: Character): DerivedStats {
     }
   }
 
+  // Max Health uses base Strength (Shardplate grants temp combat might, not permanent max HP inflation)
+  const baseStrForHp =
+    character.shardplate?.owned && character.shardplate?.equipped
+      ? Math.max(0, effective.strength - 2)
+      : effective.strength;
+
   const maxHealth = calculateMaxHealth(
     clampedLevel,
-    effective.strength,
+    baseStrForHp,
     character.talents
   );
   const maxFocus =
@@ -357,11 +536,22 @@ export function computeDerivedStats(character: Character): DerivedStats {
     character.talents.includes('feruchemist_heritage') ||
     character.talents.includes('twinborn_heritage');
 
-  const hasInvestiture = hasAllomancy || hasFeruchemy;
+  const hasRadiantInvestiture =
+    Boolean(character.radiantOrderId && (character.radiantIdeal ?? 0) >= 1) ||
+    (character.unlockedSurges?.length ?? 0) > 0 ||
+    character.talents.some((t) => t.endsWith('_first_ideal'));
+
+  const hasSingerPowerForm =
+    character.ancestryId === 'singer' &&
+    Boolean(character.singerForm && SINGER_FORMS[character.singerForm]?.grantsInvestiture);
+
+  const hasInvestiture =
+    hasAllomancy || hasFeruchemy || hasRadiantInvestiture || hasSingerPowerForm;
   const maxInvestiture = hasInvestiture
     ? 2 +
       Math.max(effective.awareness, effective.presence) +
-      (character.talents.includes('expanded_reserves') ? 2 : 0)
+      (character.talents.includes('expanded_reserves') ? 2 : 0) +
+      ((character.radiantIdeal ?? 0) >= 5 ? 2 : 0)
     : 0;
 
   // Defenses: 10 + Pair of Realmatic Attributes
@@ -369,10 +559,17 @@ export function computeDerivedStats(character: Character): DerivedStats {
   const cognitiveDefense = 10 + effective.intellect + effective.willpower;
   const spiritualDefense = 10 + effective.awareness + effective.presence;
 
-  // Deflect: highest equipped armor + Kandra Fortitude + Pewter/talent bonuses
+  // Deflect: highest of equipped armor / Singer carapace / Shardplate (5) + Kandra Fortitude + Pewter
   const armorDeflect = character.armor
     .filter((a) => a.equipped)
     .reduce((max, a) => Math.max(max, a.deflect), 0);
+  const singerCarapace =
+    character.ancestryId === 'singer' && character.singerForm
+      ? SINGER_FORMS[character.singerForm]?.carapaceDeflect ?? 0
+      : 0;
+  const plateDeflect =
+    character.shardplate?.owned && character.shardplate?.equipped ? 5 : 0;
+  const baseBodyOrArmorDeflect = Math.max(armorDeflect, singerCarapace, plateDeflect);
   const kandraDeflect =
     character.ancestryId === 'kandra' &&
     character.kandraBlessing === 'fortitude' &&
@@ -380,7 +577,7 @@ export function computeDerivedStats(character: Character): DerivedStats {
       ? 1
       : 0;
   const pewterBurning = character.live.allomancyState?.pewter?.burning ? 1 : 0;
-  const deflect = armorDeflect + kandraDeflect + pewterBurning;
+  const deflect = baseBodyOrArmorDeflect + kandraDeflect + pewterBurning;
 
   const { lifting, carrying } = getLiftingAndCarrying(
     effectiveWithConditions.strength
@@ -570,8 +767,103 @@ export function getLevelUpDiff(character: Character): {
   };
 }
 
-export function createBlankCharacter(id: string): Character {
+export function createBlankCharacter(
+  id: string,
+  settingId: 'mistborn' | 'stormlight' = 'mistborn'
+): Character {
   const now = new Date().toISOString();
+
+  if (settingId === 'stormlight') {
+    return {
+      id,
+      version: 1,
+      settingId: 'stormlight',
+      era: 'war_of_reckoning',
+      createdAt: now,
+      updatedAt: now,
+      name: '',
+      playerName: '',
+      pronouns: '',
+      concept: '',
+      level: 1,
+      ancestryId: 'human',
+      culturalExpertises: [],
+      startingPathId: 'warrior',
+      metalbornPathId: null,
+      allomanticMetals: [],
+      feruchemicalMetals: [],
+      allomanticUnlockedMetals: [],
+      feruchemicalUnlockedMetals: [],
+      powerDiscoveryMethod: 'none',
+      radiantOrderId: null,
+      radiantIdeal: 0,
+      sprenName: '',
+      sprenType: '',
+      enlightenedSpren: false,
+      unlockedSurges: [],
+      fabrials: [],
+      attributes: {
+        strength: 2,
+        speed: 2,
+        intellect: 2,
+        willpower: 2,
+        awareness: 2,
+        presence: 2,
+      },
+      skills: {
+        athletics: 1,
+      },
+      eruditionSkills: [],
+      expertises: [],
+      talents: ['vigilant_stance'],
+      weapons: [],
+      armor: [],
+      items: [],
+      currency: {
+        primary: 15, // Marks
+        secondary: 0, // Chips
+      },
+      hemalurgicSpikes: [],
+      medallions: [],
+      purpose: '',
+      obstacle: '',
+      goals: [
+        {
+          id: 'goal_first_ideal',
+          title: 'Speak the First Ideal',
+          description:
+            'Prove yourself worthy of a Nahel spren bond by living out Life before Death, Strength before Weakness, Journey before Destination.',
+          type: 'radiant',
+          stepsTotal: 3,
+          stepsCompleted: 0,
+          reward: 'Unlock Radiant Path, Breathe Stormlight, & Order Surges',
+          completed: false,
+        },
+      ],
+      appearance: '',
+      personality: '',
+      backstory: '',
+      connections: '',
+      sessionNotes: '',
+      live: {
+        currentHealth: 12,
+        tempHealth: 0,
+        currentFocus: 4,
+        currentInvestiture: 0,
+        turnType: 'none',
+        actionsRemaining: 0,
+        reactionAvailable: true,
+        conditions: [],
+        injuries: [],
+        allomancyState: {},
+        feruchemyState: {},
+        infusedSpheres: 10,
+        stormlightActive: false,
+      },
+      advancementLog: [],
+    };
+  }
+
   return {
     id,
     version: 1,

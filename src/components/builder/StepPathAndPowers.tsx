@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { BookOpen, Dices, Flame, Sparkles, ShieldAlert, Check } from 'lucide-react';
-import type { Character, MetalId } from '@/rules/core/types';
+import type { Character, MetalId, MistbornEra } from '@/rules/core/types';
 import {
   getStartingPathGrantedSkills,
   getStartingPathKeyTalent,
@@ -18,6 +18,7 @@ import {
   rollMetallicArtDiscovery,
 } from '@/rules/settings/mistborn/metalbornPaths';
 import { METAL_QUADRANTS, METALS_MAP } from '@/rules/settings/mistborn/metals';
+import { StepStormlightPathAndRadiance } from './StepStormlightPathAndRadiance';
 
 const ALL_KEY_TALENTS = [
   'opportunist',
@@ -43,6 +44,13 @@ export function StepPathAndPowers({
   const [rollBanner, setRollBanner] = useState<string | null>(null);
   const [showAllEraMetals, setShowAllEraMetals] = useState(character.era === 'custom');
 
+  if (character.settingId === 'stormlight') {
+    return <StepStormlightPathAndRadiance character={character} onChange={onChange} />;
+  }
+
+  const mistbornEra: MistbornEra =
+    character.era === 'era1' || character.era === 'era2' ? character.era : 'custom';
+
   const isKandra = character.ancestryId === 'kandra';
   const isMetalbornStart = Boolean(
     MISTBORN_METALBORN_PATHS.find((p) => p.id === character.startingPathId)
@@ -51,9 +59,9 @@ export function StepPathAndPowers({
   const eraMetalsAllomancy = MISTBORN_METALS.filter(
     (m) =>
       showAllEraMetals ||
-      character.era === 'custom' ||
-      m.erasAvailable.includes(character.era)
-  ).filter((m) => m.id !== 'atium' || character.era !== 'era2' || showAllEraMetals);
+      mistbornEra === 'custom' ||
+      m.erasAvailable.includes(mistbornEra)
+  ).filter((m) => m.id !== 'atium' || mistbornEra !== 'era2' || showAllEraMetals);
 
   const selectStartingPath = (
     pathId: string,
@@ -181,7 +189,7 @@ export function StepPathAndPowers({
 
   const handleGeneticRoll = () => {
     if (isKandra) return;
-    const disc = rollMetallicArtDiscovery(character.era);
+    const disc = rollMetallicArtDiscovery(mistbornEra);
     if (disc.pathId === 'none') {
       setRollBanner(`d20 = ${disc.roll}: ${disc.label}`);
       selectStartingPath('agent', null, [], []);
@@ -189,7 +197,7 @@ export function StepPathAndPowers({
     }
 
     if (disc.pathId === 'misting') {
-      const mRoll = rollAllomanticMetal(character.era);
+      const mRoll = rollAllomanticMetal(mistbornEra);
       const m = METALS_MAP[mRoll.metal];
       setRollBanner(
         `Discovery d20 = ${disc.roll} (Misting) • Allomancy d20 = ${mRoll.roll} → ${m.name} (${m.mistingName})!`
@@ -203,7 +211,7 @@ export function StepPathAndPowers({
       );
       selectStartingPath('ferring', 'ferring', [], [fRoll.metal]);
     } else if (disc.pathId === 'twinborn') {
-      const aRoll = rollAllomanticMetal(character.era);
+      const aRoll = rollAllomanticMetal(mistbornEra);
       const fRoll = rollFeruchemicalMetal();
       const ma = METALS_MAP[aRoll.metal];
       const mf = METALS_MAP[fRoll.metal];
@@ -401,7 +409,7 @@ export function StepPathAndPowers({
             {MISTBORN_METALBORN_PATHS.map((mp) => {
               const selected = character.startingPathId === mp.id;
               const nonCanon =
-                character.era !== 'custom' && !mp.canonEras.includes(character.era);
+                mistbornEra !== 'custom' && !mp.canonEras.includes(mistbornEra);
               return (
                 <button
                   key={mp.id}
@@ -460,7 +468,7 @@ export function StepPathAndPowers({
                   'Full Feruchemists can wield every era metalmind — check off which metalminds you have forged and unlocked!'}
               </p>
             </div>
-            {character.era !== 'custom' && (
+            {mistbornEra !== 'custom' && (
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -503,7 +511,7 @@ export function StepPathAndPowers({
                   type="button"
                   className="btn btn-sm"
                   onClick={() => {
-                    const r = rollAllomanticMetal(character.era);
+                    const r = rollAllomanticMetal(mistbornEra);
                     setSingleAllomancyMetal(r.metal);
                   }}
                 >
@@ -516,8 +524,8 @@ export function StepPathAndPowers({
                   .filter(
                     (m) =>
                       showAllEraMetals ||
-                      character.era === 'custom' ||
-                      m.erasAvailable.includes(character.era)
+                      mistbornEra === 'custom' ||
+                      m.erasAvailable.includes(mistbornEra)
                   );
                 if (metalsInQuad.length === 0) return null;
                 return (
@@ -583,8 +591,8 @@ export function StepPathAndPowers({
                   .filter(
                     (m) =>
                       showAllEraMetals ||
-                      character.era === 'custom' ||
-                      m.erasAvailable.includes(character.era)
+                      mistbornEra === 'custom' ||
+                      m.erasAvailable.includes(mistbornEra)
                   );
                 if (metalsInQuad.length === 0) return null;
                 return (

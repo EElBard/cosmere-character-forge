@@ -13,10 +13,15 @@ import {
   Swords,
 } from 'lucide-react';
 import type { Character } from '@/rules/core/types';
-import { computeDerivedStats, getSkillModifier } from '@/rules/core/rules';
-import { ALL_SKILLS_MAP } from '@/rules/core/skills';
+import { computeDerivedStats, getSkillModifier, SINGER_FORMS } from '@/rules/core/rules';
+import { ALL_SKILLS_MAP, SURGE_SKILLS } from '@/rules/core/skills';
 import { METALS_MAP } from '@/rules/settings/mistborn/metals';
-import { MISTBORN_ANCESTRIES, TALENTS_MAP } from '@/rules/settings/mistborn';
+import { RADIANT_ORDERS_MAP, SURGES_MAP } from '@/rules/settings/stormlight';
+import {
+  getAncestryName,
+  getTalentById,
+  getUnlockedSurgesForCharacter,
+} from '@/rules/settings/registry';
 import { useAppUi } from '@/components/providers/ThemeContext';
 import { rollCosmereTest } from '@/lib/dice';
 import { downloadCharacterPdf } from '@/lib/pdfExport';
@@ -32,14 +37,16 @@ export function StepKnowYourCharacter({
 }) {
   const { pushRoll } = useAppUi();
   const stats = computeDerivedStats(character);
-  const ancestryName =
-    MISTBORN_ANCESTRIES.find((a) => a.id === character.ancestryId)?.name ?? 'Human';
+  const isStormlight = character.settingId === 'stormlight';
+  const ancestryName = getAncestryName(character);
+  const unlockedSurges = getUnlockedSurgesForCharacter(character);
 
   // Compute top 5 strongest skills dynamically for this exact character!
   const rankedSkills = Object.keys(ALL_SKILLS_MAP)
     .filter((id) => {
       if (id === 'allomancy') return character.allomanticMetals.length > 0 || (character.skills.allomancy ?? 0) > 0;
       if (id === 'feruchemy') return character.feruchemicalMetals.length > 0 || (character.skills.feruchemy ?? 0) > 0;
+      if (id in SURGE_SKILLS) return unlockedSurges.includes(id as never) || (character.skills[id] ?? 0) > 0;
       return true;
     })
     .map((id) => ({
@@ -71,7 +78,7 @@ export function StepKnowYourCharacter({
               <CheckCircle2 size={12} /> Character Ready • Personalized Playbook
             </span>
             <h2 style={{ fontSize: '1.55rem' }}>
-              Meet {character.name || 'Your Scadrian Hero'}
+              Meet {character.name || (isStormlight ? 'Your Rosharan Hero' : 'Your Scadrian Hero')}
             </h2>
             <p className="text-sm text-secondary">
               Level {character.level} {ancestryName} ({stats.tierName}) — Everything below is
@@ -218,15 +225,59 @@ export function StepKnowYourCharacter({
         </div>
       </section>
 
-      {/* 3. Your Metallic Arts / Special Powers Explained */}
+      {/* 3. Your Metallic Arts / Surgebinding / Ancestry Powers Explained */}
       {(character.allomanticMetals.length > 0 ||
         character.feruchemicalMetals.length > 0 ||
-        character.ancestryId === 'kandra') && (
+        character.ancestryId === 'kandra' ||
+        character.ancestryId === 'singer' ||
+        Boolean(character.radiantOrderId)) && (
         <section className="panel stack-md">
           <div className="flex-row">
             <Flame size={18} className="text-brass" />
             <h3 style={{ fontSize: '1.1rem' }}>3. Your Supernatural Powers Cheat Sheet</h3>
           </div>
+
+          {character.radiantOrderId && RADIANT_ORDERS_MAP[character.radiantOrderId] && (
+            <div className="stack-xs">
+              <strong className="text-sm text-brass">
+                {RADIANT_ORDERS_MAP[character.radiantOrderId].name.replace(' (GM-Approved)', '')}{' '}
+                — Ideal {character.radiantIdeal ?? 0} • Investiture Pool: {stats.maxInvestiture}
+              </strong>
+              <p className="text-xs text-secondary">
+                Use <strong>Breathe Stormlight (▶)</strong> from your infused spheres to refill
+                Investiture, spend 1 Investiture to channel your Order’s Surges or{' '}
+                <strong>Regenerate (1d6 + WIL HP)</strong>, and swear higher Ideals to unlock your
+                living Shardblade (3rd Ideal) and Shardplate (4th Ideal)!
+              </p>
+              <div className="grid-2">
+                {unlockedSurges.map((sId) => {
+                  const s = SURGES_MAP[sId];
+                  if (!s) return null;
+                  return (
+                    <div key={sId} className="panel-recessed stack-xs">
+                      <strong className="text-sm">
+                        Surge of {s.name} ({s.attributeShort})
+                      </strong>
+                      <p className="text-xs text-secondary">{s.tagline}</p>
+                      <p className="text-xs text-muted">{s.basicAction}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {character.ancestryId === 'singer' && character.singerForm && SINGER_FORMS[character.singerForm] && (
+            <div className="panel-recessed stack-xs">
+              <strong className="text-sm text-brass">
+                Active Singer Form: {SINGER_FORMS[character.singerForm].name}
+              </strong>
+              <p className="text-xs text-secondary">
+                {SINGER_FORMS[character.singerForm].shortBenefit} Switch Forms live on your play
+                sheet whenever you bond a new spren during a Highstorm!
+              </p>
+            </div>
+          )}
 
           {character.allomanticMetals.length > 0 && (
             <div className="stack-xs">
@@ -312,8 +363,8 @@ export function StepKnowYourCharacter({
           <div className="panel-recessed stack-xs">
             <span className="tag tag-physical">Physical Defense: {stats.physicalDefense}</span>
             <p className="text-xs text-secondary">
-              Enemies roll against <strong>{stats.physicalDefense}</strong> to hit you with bullets,
-              blades, or grapples. Your <strong>Deflect {stats.deflect}</strong> reduces incoming
+              Enemies roll against <strong>{stats.physicalDefense}</strong> to hit you with weapons,
+              arrows, or grapples. Your <strong>Deflect {stats.deflect}</strong> reduces incoming
               weapon damage directly!
             </p>
           </div>
@@ -337,7 +388,7 @@ export function StepKnowYourCharacter({
           <strong className="text-sm">Your Active Talents ({character.talents.length})</strong>
           <div className="grid-2">
             {character.talents.map((tid) => {
-              const t = TALENTS_MAP[tid];
+              const t = getTalentById(tid, character.settingId);
               if (!t) return null;
               return (
                 <div key={tid} className="panel-recessed stack-xs">

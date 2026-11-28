@@ -9,11 +9,14 @@ import {
   getStartingPathGrantedSkills,
 } from '@/rules/core/rules';
 import { METALS_MAP } from '@/rules/settings/mistborn/metals';
+import { RADIANT_ORDERS_MAP, SURGES_MAP } from '@/rules/settings/stormlight';
+import { SINGER_FORMS } from '@/rules/core/rules';
 import {
-  MISTBORN_ANCESTRIES,
-  MISTBORN_HEROIC_PATHS,
-  MISTBORN_METALBORN_PATHS,
-} from '@/rules/settings/mistborn';
+  getAncestryName,
+  getEraLabel,
+  getStartingPathLabel,
+  getUnlockedSurgesForCharacter,
+} from '@/rules/settings/registry';
 
 export function LiveSummaryPanel({
   character,
@@ -44,17 +47,18 @@ export function LiveSummaryPanel({
       ? ['natural_form', 'kandra_disguise']
       : character.ancestryId === 'koloss_blooded'
       ? ['koloss_stamina']
+      : character.ancestryId === 'singer'
+      ? ['change_form']
       : [];
   const totalTalentBudget = budgets.regularTalentsTotal + budgets.ancestryBonusTalentsTotal;
   const pickedTalents = character.talents.filter((t) => !autoAnc.includes(t)).length;
   const talentsLeft = totalTalentBudget - pickedTalents;
 
-  const ancestryName =
-    MISTBORN_ANCESTRIES.find((a) => a.id === character.ancestryId)?.name ?? 'Human';
-  const startPathName =
-    MISTBORN_HEROIC_PATHS.find((p) => p.id === character.startingPathId)?.name ??
-    MISTBORN_METALBORN_PATHS.find((p) => p.id === character.startingPathId)?.name ??
-    character.startingPathId;
+  const ancestryName = getAncestryName(character);
+  const startPathName = getStartingPathLabel(character);
+  const eraLabel = getEraLabel(character);
+  const isStormlight = character.settingId === 'stormlight';
+  const surges = getUnlockedSurgesForCharacter(character);
 
   const checks = [
     {
@@ -96,13 +100,17 @@ export function LiveSummaryPanel({
           <span className="tag tag-brass">
             Lv {character.level} • Tier {stats.tier}
           </span>
-          <span className="text-xs text-muted">
-            {character.era === 'era1' ? 'Era 1' : character.era === 'era2' ? 'Era 2' : 'All Eras'}
-          </span>
+          <span className="text-xs text-muted">{eraLabel.split(' (')[0]}</span>
         </div>
-        <h3 style={{ fontSize: '1.12rem' }}>{character.name || 'Unnamed Scadrian'}</h3>
+        <h3 style={{ fontSize: '1.12rem' }}>
+          {character.name || (isStormlight ? 'Unnamed Rosharan' : 'Unnamed Scadrian')}
+        </h3>
         <div className="text-xs text-secondary">
-          {ancestryName} • {startPathName}
+          {ancestryName}
+          {character.ancestryId === 'singer' && character.singerForm
+            ? ` (${SINGER_FORMS[character.singerForm]?.name})`
+            : ''}{' '}
+          • {startPathName}
         </div>
       </div>
 
@@ -168,7 +176,25 @@ export function LiveSummaryPanel({
         </div>
       </div>
 
-      {/* Active Metals */}
+      {/* Stormlight Radiant & Surges Preview */}
+      {character.radiantOrderId && RADIANT_ORDERS_MAP[character.radiantOrderId] && (
+        <div className="panel-recessed stack-xs">
+          <div className="text-xs text-brass" style={{ fontWeight: 700, textTransform: 'uppercase' }}>
+            <Sparkles size={11} style={{ display: 'inline', marginRight: 4 }} />
+            Knights Radiant
+          </div>
+          <div className="text-xs text-secondary">
+            <strong>{RADIANT_ORDERS_MAP[character.radiantOrderId].name.replace(' (GM-Approved)', '')}</strong>{' '}
+            (Ideal {character.radiantIdeal ?? 0})
+          </div>
+          <div className="text-xs text-secondary">
+            <strong>Surges:</strong>{' '}
+            {surges.map((s) => `${SURGES_MAP[s]?.name} (${SURGES_MAP[s]?.attributeShort})`).join(', ')}
+          </div>
+        </div>
+      )}
+
+      {/* Active Metals (Mistborn) */}
       {(character.allomanticMetals.length > 0 || character.feruchemicalMetals.length > 0) && (
         <div className="panel-recessed stack-xs">
           <div className="text-xs text-brass" style={{ fontWeight: 700, textTransform: 'uppercase' }}>

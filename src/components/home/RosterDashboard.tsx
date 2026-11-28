@@ -22,14 +22,19 @@ import {
 import { useUser } from '@clerk/nextjs';
 import { nanoid } from 'nanoid';
 import type { Character } from '@/rules/core/types';
-import { computeDerivedStats } from '@/rules/core/rules';
-import { COSMERE_SETTINGS } from '@/rules/settings/registry';
+import { computeDerivedStats, SINGER_FORMS } from '@/rules/core/rules';
 import {
-  MISTBORN_ANCESTRIES,
-  MISTBORN_HEROIC_PATHS,
-  MISTBORN_METALBORN_PATHS,
-  MISTBORN_QUICK_ARCHETYPES,
-} from '@/rules/settings/mistborn';
+  COSMERE_SETTINGS,
+  getAncestryName,
+  getStartingPathLabel,
+  getUnlockedSurgesForCharacter,
+} from '@/rules/settings/registry';
+import { MISTBORN_QUICK_ARCHETYPES } from '@/rules/settings/mistborn';
+import {
+  RADIANT_ORDERS_MAP,
+  STORMLIGHT_QUICK_ARCHETYPES,
+  SURGES_MAP,
+} from '@/rules/settings/stormlight';
 import { METALS_MAP } from '@/rules/settings/mistborn/metals';
 import type { QuickArchetypeDefinition } from '@/rules/settings/types';
 import {
@@ -79,6 +84,7 @@ export function RosterDashboard() {
   const [hydrated, setHydrated] = useState(false);
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [worldFilter, setWorldFilter] = useState<string>('all');
+  const [archetypeWorld, setArchetypeWorld] = useState<'mistborn' | 'stormlight'>('stormlight');
   const [shareTarget, setShareTarget] = useState<Character | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
@@ -167,6 +173,9 @@ export function RosterDashboard() {
       ? characters
       : characters.filter((c) => c.settingId === worldFilter);
 
+  const displayedArchetypes =
+    archetypeWorld === 'stormlight' ? STORMLIGHT_QUICK_ARCHETYPES : MISTBORN_QUICK_ARCHETYPES;
+
   return (
     <div className="container stack-lg" style={{ paddingBlock: '1.5rem 4rem' }}>
       {clerkAvailable && (
@@ -176,25 +185,38 @@ export function RosterDashboard() {
         />
       )}
 
-      {/* BESPOKE SCADRIAL HERO BANNER */}
+      {/* COSMERE HERO BANNER */}
       <section className="hero-banner">
         <img
           src="/images/scadrial-hero.jpg"
-          alt="Mist-shrouded Scadrial skyline of Luthadel and Elendel"
+          alt="Mist-shrouded Cosmere skyline"
           className="hero-backdrop-img"
         />
         <div className="hero-scrim" />
         <div className="hero-content">
-          <div className="hero-eyebrow">Cosmere RPG • Mistborn Character Builder &amp; Sheet</div>
-          <h1 className="hero-title">Forge Your Scadrian Legend</h1>
+          <div className="hero-eyebrow">
+            Cosmere RPG • Mistborn (Scadrial) &amp; Stormlight (Roshar)
+          </div>
+          <h1 className="hero-title">Forge Your Cosmere Legend</h1>
           <p className="hero-subtitle">
-            Build any Mistborn RPG character from Level 1 to 20 with zero prior rules knowledge.
-            Track Allomancy vials, Feruchemical metalminds, Plot Dice, and level-ups right at the
-            table — on desktop or mobile. No account required.
+            Build any Mistborn or Stormlight Archive character from Level 1 to 20 with zero prior
+            rules knowledge. Track Allomancy, Feruchemy, Radiant Surges, Shards, Singer Forms, Plot
+            Dice, and level-ups right at the table — on desktop or mobile. No account required.
           </p>
-          <div className="flex-row" style={{ gap: '0.65rem' }}>
-            <Link href="/builder" id="hero-cta-create" className="btn btn-primary btn-lg">
-              <Plus size={18} /> Forge New Character
+          <div className="flex-row" style={{ gap: '0.6rem' }}>
+            <Link
+              href="/builder?setting=mistborn"
+              id="hero-cta-mistborn"
+              className="btn btn-primary btn-lg"
+            >
+              <Plus size={17} /> Forge Mistborn Hero
+            </Link>
+            <Link
+              href="/builder?setting=stormlight"
+              id="hero-cta-stormlight"
+              className="btn btn-primary btn-lg"
+            >
+              <Sparkles size={17} /> Forge Stormlight Hero
             </Link>
             <button
               type="button"
@@ -207,7 +229,7 @@ export function RosterDashboard() {
               }}
               onClick={() => openGlossaryAt('')}
             >
-              <BookOpen size={17} /> New to Mistborn? Read Guide
+              <BookOpen size={17} /> Rules Guide
             </button>
             <button
               type="button"
@@ -235,7 +257,7 @@ export function RosterDashboard() {
         </div>
       )}
 
-      {/* MULTI-SETTING COSMERE WORLDS BAR */}
+      {/* MULTI-SETTING COSMERE WORLDS BAR (BOTH MISTBORN & STORMLIGHT ACTIVE!) */}
       <section className="panel panel-compact flex-between">
         <div className="flex-row" style={{ gap: '0.45rem' }}>
           <Globe size={16} className="text-brass" />
@@ -251,24 +273,15 @@ export function RosterDashboard() {
           </button>
           {COSMERE_SETTINGS.map((setting) => {
             const count = characters.filter((c) => c.settingId === setting.id).length;
-            const locked = setting.status === 'coming_soon';
             return (
               <button
                 key={setting.id}
                 type="button"
-                disabled={locked}
                 className={`btn btn-sm ${worldFilter === setting.id ? 'btn-active' : 'btn-ghost'}`}
                 onClick={() => setWorldFilter(setting.id)}
                 title={setting.description}
               >
-                {setting.name} ({setting.worldName})
-                {locked ? (
-                  <span className="tag" style={{ fontSize: '0.64rem', padding: '0.06rem 0.35rem' }}>
-                    Soon
-                  </span>
-                ) : (
-                  ` (${count})`
-                )}
+                {setting.name} ({setting.worldName}) ({count})
               </button>
             );
           })}
@@ -291,27 +304,35 @@ export function RosterDashboard() {
           <div>
             <h2 style={{ fontSize: '1.3rem' }}>Your Character Roster</h2>
             <p className="text-xs text-secondary">
-              Launch any character into the live tabletop play sheet, level them up, export a
-              printable 2-page PDF, or share with your GM.
+              Launch any Mistborn or Stormlight hero into the live tabletop play sheet, level them
+              up, export a printable 2-page PDF, or share with your GM.
             </p>
           </div>
-          <Link href="/builder" className="btn btn-primary btn-sm">
-            <Plus size={14} /> New Character
-          </Link>
+          <div className="flex-row" style={{ gap: '0.4rem' }}>
+            <Link href="/builder?setting=mistborn" className="btn btn-sm">
+              <Plus size={14} /> New Mistborn
+            </Link>
+            <Link href="/builder?setting=stormlight" className="btn btn-primary btn-sm">
+              <Plus size={14} /> New Stormlight
+            </Link>
+          </div>
         </div>
 
         {!hydrated ? (
-          <div className="panel text-sm text-muted">Loading your Scadrian roster…</div>
+          <div className="panel text-sm text-muted">Loading your Cosmere roster…</div>
         ) : visibleCharacters.length === 0 ? (
           <div className="panel stack-sm" style={{ textAlign: 'center', paddingBlock: '2.25rem' }}>
             <h3 style={{ fontSize: '1.15rem' }}>No characters forged yet</h3>
-            <p className="text-sm text-secondary" style={{ maxWidth: 520, marginInline: 'auto' }}>
-              Start the step-by-step guided builder (designed for total beginners and veterans alike)
-              or jump straight in with one of the ready-to-play Mistborn archetypes below!
+            <p className="text-sm text-secondary" style={{ maxWidth: 540, marginInline: 'auto' }}>
+              Start the step-by-step guided builder for Scadrial or Roshar, or jump straight in with
+              any of the 12 ready-to-play Mistborn &amp; Stormlight archetypes below!
             </p>
             <div className="flex-row" style={{ justifyContent: 'center', marginTop: '0.35rem' }}>
-              <Link href="/builder" className="btn btn-primary">
-                <Plus size={16} /> Build From Scratch
+              <Link href="/builder?setting=mistborn" className="btn">
+                <Plus size={16} /> Build Mistborn Hero
+              </Link>
+              <Link href="/builder?setting=stormlight" className="btn btn-primary">
+                <Sparkles size={16} /> Build Stormlight Hero
               </Link>
             </div>
           </div>
@@ -319,14 +340,11 @@ export function RosterDashboard() {
           <div className="grid-3">
             {visibleCharacters.map((char) => {
               const stats = computeDerivedStats(char);
-              const ancestry =
-                MISTBORN_ANCESTRIES.find((a) => a.id === char.ancestryId)?.name ?? 'Human';
-              const pathName =
-                MISTBORN_HEROIC_PATHS.find((p) => p.id === char.startingPathId)?.name ??
-                MISTBORN_METALBORN_PATHS.find((p) => p.id === char.startingPathId)?.name ??
-                char.startingPathId;
-              const eraShort =
-                char.era === 'era1' ? 'Era 1' : char.era === 'era2' ? 'Era 2' : 'Open';
+              const ancestry = getAncestryName(char);
+              const pathName = getStartingPathLabel(char);
+              const isStormlight = char.settingId === 'stormlight';
+              const surges = getUnlockedSurgesForCharacter(char);
+              const orderDef = char.radiantOrderId ? RADIANT_ORDERS_MAP[char.radiantOrderId] : null;
 
               return (
                 <article key={char.id} className="roster-card">
@@ -337,13 +355,22 @@ export function RosterDashboard() {
                         style={{ fontSize: '1.12rem', fontWeight: 700 }}
                         className="font-display"
                       >
-                        {char.name || 'Unnamed Scadrian Hero'}
+                        {char.name || (isStormlight ? 'Unnamed Rosharan' : 'Unnamed Scadrian')}
                       </Link>
-                      <span className="tag tag-brass font-mono">Lv {char.level}</span>
+                      <div className="flex-row" style={{ gap: '0.3rem' }}>
+                        <span className={`tag ${isStormlight ? 'tag-cognitive' : 'tag-physical'}`}>
+                          {isStormlight ? 'Roshar' : 'Scadrial'}
+                        </span>
+                        <span className="tag tag-brass font-mono">Lv {char.level}</span>
+                      </div>
                     </div>
 
                     <div className="text-xs text-secondary">
-                      {ancestry} • <strong>{pathName}</strong> • {eraShort}
+                      {ancestry}
+                      {char.ancestryId === 'singer' && char.singerForm
+                        ? ` (${SINGER_FORMS[char.singerForm]?.name})`
+                        : ''}{' '}
+                      • <strong>{pathName}</strong>
                     </div>
 
                     {char.concept && (
@@ -352,7 +379,28 @@ export function RosterDashboard() {
                       </p>
                     )}
 
-                    {/* Metals Preview */}
+                    {/* Stormlight Badges */}
+                    {isStormlight && (orderDef || surges.length > 0 || char.shardblade?.owned) && (
+                      <div className="flex-row" style={{ gap: '0.3rem', marginTop: '0.2rem' }}>
+                        {orderDef && (
+                          <span className="tag tag-brass" style={{ fontSize: '0.68rem' }}>
+                            <Sparkles size={10} /> Ideal {char.radiantIdeal ?? 0}
+                          </span>
+                        )}
+                        {surges.map((s) => (
+                          <span key={s} className="tag tag-cognitive" style={{ fontSize: '0.68rem' }}>
+                            {SURGES_MAP[s]?.name}
+                          </span>
+                        ))}
+                        {char.shardblade?.owned && (
+                          <span className="tag tag-spiritual" style={{ fontSize: '0.68rem' }}>
+                            Shardblade
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Mistborn Metals Preview */}
                     {(char.allomanticMetals.length > 0 || char.feruchemicalMetals.length > 0) && (
                       <div className="flex-row" style={{ gap: '0.3rem', marginTop: '0.2rem' }}>
                         {char.allomanticMetals.slice(0, 4).map((m) => (
@@ -370,11 +418,6 @@ export function RosterDashboard() {
                             <Sparkles size={10} /> {METALS_MAP[m]?.name ?? m}
                           </span>
                         ))}
-                        {char.feruchemicalMetals.length > 3 && (
-                          <span className="tag" style={{ fontSize: '0.68rem' }}>
-                            +{char.feruchemicalMetals.length - 3} more
-                          </span>
-                        )}
                       </div>
                     )}
 
@@ -456,29 +499,54 @@ export function RosterDashboard() {
         )}
       </section>
 
-      {/* BEGINNER QUICK-START ARCHETYPES */}
+      {/* BEGINNER QUICK-START ARCHETYPES (BOTH WORLDS!) */}
       <section className="stack-md">
         <div className="flex-between">
           <div className="flex-row">
             <Wand2 size={18} className="text-brass" />
             <div>
-              <h2 style={{ fontSize: '1.25rem' }}>Instant Playable Mistborn Archetypes</h2>
+              <h2 style={{ fontSize: '1.25rem' }}>Instant Playable Cosmere Archetypes</h2>
               <p className="text-xs text-secondary">
-                Want to see how a finished character sheet works right away? Spawn an iconic Era 1
-                or Era 2 hero in 1 click!
+                Spawn an iconic Stormlight Archive or Mistborn hero in 1 click to explore the live
+                sheet immediately!
               </p>
             </div>
+          </div>
+
+          <div className="flex-row" style={{ gap: '0.35rem' }}>
+            <button
+              type="button"
+              id="tab-archetypes-stormlight"
+              className={`btn btn-sm ${archetypeWorld === 'stormlight' ? 'btn-primary' : ''}`}
+              onClick={() => setArchetypeWorld('stormlight')}
+            >
+              Stormlight (6)
+            </button>
+            <button
+              type="button"
+              id="tab-archetypes-mistborn"
+              className={`btn btn-sm ${archetypeWorld === 'mistborn' ? 'btn-primary' : ''}`}
+              onClick={() => setArchetypeWorld('mistborn')}
+            >
+              Mistborn (6)
+            </button>
           </div>
         </div>
 
         <div className="grid-3">
-          {MISTBORN_QUICK_ARCHETYPES.map((arch) => (
+          {displayedArchetypes.map((arch) => (
             <div key={arch.id} className="panel stack-sm" style={{ justifyContent: 'space-between' }}>
               <div className="stack-xs">
                 <div className="flex-between">
                   <strong style={{ fontSize: '0.98rem' }}>{arch.name}</strong>
                   <span className="tag tag-brass">
-                    {arch.era === 'era1' ? 'Era 1' : 'Era 2'}
+                    {arch.era === 'era1'
+                      ? 'Era 1'
+                      : arch.era === 'era2'
+                      ? 'Era 2'
+                      : arch.era === 'war_of_reckoning'
+                      ? 'Shattered Plains'
+                      : 'True Desolation'}
                   </span>
                 </div>
                 <span className="text-xs text-brass" style={{ fontWeight: 600 }}>

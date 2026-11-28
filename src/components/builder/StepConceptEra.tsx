@@ -2,20 +2,15 @@
 
 import React from 'react';
 import { BookOpen, Compass, Sparkles, Wand2 } from 'lucide-react';
-import type { Character, MetalId, MistbornEra } from '@/rules/core/types';
+import type { Character, SettingEra } from '@/rules/core/types';
 import {
   ADVANCEMENT_TABLE,
+  createBlankCharacter,
   getLevelBudgets,
-  getStartingPathGrantedSkills,
-  getStartingPathKeyTalent,
   TIER_NAMES,
 } from '@/rules/core/rules';
-import { COSMERE_SETTINGS } from '@/rules/settings/registry';
-import {
-  MISTBORN_ERAS,
-  MISTBORN_QUICK_ARCHETYPES,
-  MISTBORN_STARTING_KITS,
-} from '@/rules/settings/mistborn';
+import { COSMERE_SETTINGS, getSetting } from '@/rules/settings/registry';
+import { buildCharacterFromArchetype } from '@/lib/archetypeBuilder';
 import { useAppUi } from '@/components/providers/ThemeContext';
 import type { QuickArchetypeDefinition } from '@/rules/settings/types';
 
@@ -27,6 +22,9 @@ export function StepConceptEra({
   onChange: (next: Character) => void;
 }) {
   const { openGlossaryAt } = useAppUi();
+  const setting = getSetting(character.settingId);
+  const isStormlight = setting.id === 'stormlight';
+
   const budgets = getLevelBudgets(
     character.level,
     character.ancestryId,
@@ -34,109 +32,32 @@ export function StepConceptEra({
   );
   const currentRow = ADVANCEMENT_TABLE[Math.max(0, Math.min(19, character.level - 1))];
 
-  const applyArchetype = (arch: QuickArchetypeDefinition) => {
-    const granted = getStartingPathGrantedSkills(arch.startingPathId);
-    const mergedSkills: Record<string, number> = { ...granted };
-    for (const [k, v] of Object.entries(arch.chosenSkills)) {
-      mergedSkills[k] = (mergedSkills[k] ?? 0) + v;
-    }
-
-    const keyTalent = getStartingPathKeyTalent(arch.startingPathId);
-    const talents = [keyTalent];
-    if (arch.ancestryId === 'human' && arch.bonusTalentId && !talents.includes(arch.bonusTalentId)) {
-      talents.push(arch.bonusTalentId);
-    }
-    if (arch.ancestryId === 'kandra') {
-      talents.push('natural_form', 'kandra_disguise');
-    }
-    if (arch.ancestryId === 'koloss_blooded') {
-      talents.push('koloss_stamina');
-    }
-
-    const kit = MISTBORN_STARTING_KITS.find((k) => k.id === arch.startingKitId);
-    const isEra1 = arch.era === 'era1';
-    const rawWeapons = kit ? (isEra1 ? kit.era1Weapons : kit.era2Weapons) : [];
-    const rawItems = kit ? (isEra1 ? kit.era1Items : kit.era2Items) : [];
-
-    const allomanticMetals = arch.allomanticMetals as MetalId[];
-    const feruchemicalMetals = arch.feruchemicalMetals as MetalId[];
-    const unlockAllo =
-      Boolean(kit?.completesAllomancyGoal) || character.level >= 2 ? [...allomanticMetals] : [];
-    const unlockFeru =
-      Boolean(kit?.completesFeruchemyGoal) || character.level >= 2 ? [...feruchemicalMetals] : [];
-
-    const allomancyState: Character['live']['allomancyState'] = {};
-    allomanticMetals.forEach((m) => {
-      allomancyState[m] = {
-        metal: m,
-        unlocked: unlockAllo.includes(m) || m === 'atium',
-        vials: 4,
-        burning: false,
-        flaring: false,
-        roundsRemaining: 0,
-      };
-    });
-
-    const feruchemyState: Character['live']['feruchemyState'] = {};
-    feruchemicalMetals.forEach((m) => {
-      feruchemyState[m] = {
-        metal: m,
-        form: `${m[0].toUpperCase()}${m.slice(1)} Bracer`,
-        charges: unlockFeru.includes(m) ? 3 : 0,
-        maxCharges: 5,
-        state: 'idle',
-        intensity: 1,
-      };
-    });
-
+  const switchWorld = (nextSettingId: 'mistborn' | 'stormlight') => {
+    if (nextSettingId === character.settingId) return;
+    const fresh = createBlankCharacter(character.id, nextSettingId);
     onChange({
-      ...character,
-      era: arch.era,
-      name: character.name || arch.name,
-      concept: arch.subtitle,
-      ancestryId: arch.ancestryId,
-      kandraBlessing: arch.kandraBlessing,
-      kandraDisguise:
-        arch.ancestryId === 'kandra'
-          ? {
-              active: true,
-              bodyName: 'Commoner Disguise',
-              bodyStrength: 0,
-              bodySpeed: 1,
-              bodyAwareness: 1,
-            }
-          : undefined,
-      culturalExpertises: [...arch.cultures],
-      startingPathId: arch.startingPathId,
-      metalbornPathId: arch.metalbornPathId ?? null,
-      allomanticMetals,
-      feruchemicalMetals,
-      allomanticUnlockedMetals: unlockAllo,
-      feruchemicalUnlockedMetals: unlockFeru,
-      attributes: { ...arch.attributes },
-      skills: mergedSkills,
-      talents,
-      startingKitId: arch.startingKitId,
-      weapons: rawWeapons.map((w, i) => ({ ...w, id: `w_${i}_${Date.now()}` })),
-      armor: (kit?.armor ?? []).map((a, i) => ({ ...a, id: `a_${i}_${Date.now()}` })),
-      items: rawItems.map((it, i) => ({ ...it, id: `it_${i}_${Date.now()}` })),
-      currency: {
-        primary: kit?.boxings ?? 15,
-        secondary: kit?.clips ?? 0,
-      },
-      purpose: arch.purpose,
-      obstacle: arch.obstacle,
-      live: {
-        ...character.live,
-        allomancyState,
-        feruchemyState,
-      },
+      ...fresh,
+      level: character.level,
+      name: character.name,
+      playerName: character.playerName,
+      pronouns: character.pronouns,
+      concept: character.concept,
+    });
+  };
+
+  const applyArchetype = (arch: QuickArchetypeDefinition) => {
+    const built = buildCharacterFromArchetype(arch, character.level);
+    onChange({
+      ...built,
+      id: character.id,
+      name: character.name || built.name,
+      playerName: character.playerName,
+      pronouns: character.pronouns,
     });
   };
 
   const handleLevelChange = (newLevel: number) => {
     const lv = Math.max(1, Math.min(20, newLevel));
-    // At higher levels (2+), Metalborn characters typically already unlocked full powers for their chosen metals
     const autoUnlockAllo =
       lv >= 2 && character.allomanticUnlockedMetals.length === 0
         ? [...character.allomanticMetals]
@@ -160,11 +81,12 @@ export function StepConceptEra({
       <div className="teach-box">
         <BookOpen size={18} className="teach-box-icon" />
         <div className="stack-xs">
-          <strong>Zero prior Cosmere RPG or Mistborn knowledge needed!</strong>
+          <strong>Zero prior Cosmere RPG, Mistborn, or Stormlight knowledge needed!</strong>
           <p className="text-sm text-secondary">
-            Every step explains what your choices mean at the gaming table. You can start from one of
-            the curated Mistborn archetypes below or build completely from scratch at any level from
-            1 to 20.
+            Pick your Cosmere world below — <strong>Mistborn (Scadrial)</strong> or{' '}
+            <strong>The Stormlight Archive (Roshar)</strong>. Every step explains what your choices
+            mean at the gaming table, and you can build from scratch or jump-start with an iconic
+            archetype at any level from 1 to 20.
           </p>
           <div>
             <button
@@ -179,46 +101,57 @@ export function StepConceptEra({
         </div>
       </div>
 
-      {/* Multi-Setting Selector */}
+      {/* Multi-Setting World Selector (BOTH ACTIVE!) */}
       <section className="stack-sm">
         <div className="flex-between">
-          <h2 style={{ fontSize: '1.1rem' }}>1. Cosmere World</h2>
-          <span className="tag">Multi-World Ready</span>
+          <h2 style={{ fontSize: '1.1rem' }}>1. Choose Your Cosmere World</h2>
+          <span className="tag tag-brass">Mistborn &amp; Stormlight Active</span>
         </div>
         <div className="grid-2">
-          {COSMERE_SETTINGS.map((setting) => {
-            const isActive = setting.id === character.settingId;
-            const locked = setting.status === 'coming_soon';
+          {COSMERE_SETTINGS.map((s) => {
+            const isActive = s.id === character.settingId;
             return (
-              <div
-                key={setting.id}
-                className="selectable-card"
+              <button
+                key={s.id}
+                type="button"
+                id={`world-${s.id}`}
+                className="selectable-card stack-xs"
                 data-selected={isActive ? 'true' : 'false'}
-                style={{ opacity: locked ? 0.65 : 1, cursor: locked ? 'default' : 'pointer' }}
+                onClick={() => switchWorld(s.id as 'mistborn' | 'stormlight')}
               >
-                <div className="flex-between" style={{ marginBottom: '0.35rem' }}>
-                  <strong style={{ fontSize: '1rem' }}>
-                    {setting.name} — {setting.worldName}
+                <div className="flex-between" style={{ width: '100%' }}>
+                  <strong style={{ fontSize: '1.02rem' }}>
+                    {s.name} — {s.worldName}
                   </strong>
-                  <span className={`tag ${locked ? '' : 'tag-brass'}`}>
-                    {locked ? 'Coming Soon' : 'Active'}
+                  <span className={`tag ${isActive ? 'tag-brass' : ''}`}>
+                    {isActive ? 'Selected' : s.investedSystemName}
                   </span>
                 </div>
-                <p className="text-sm text-secondary">{setting.tagline}</p>
-              </div>
+                <p className="text-xs text-secondary">{s.tagline}</p>
+                <span className="text-xs text-muted">
+                  Currency: {s.currencyPrimary} / {s.currencySecondary} •{' '}
+                  {s.ancestries.map((a) => a.name).join(', ')}
+                </span>
+              </button>
             );
           })}
         </div>
       </section>
 
-      {/* Era of Play Selector */}
+      {/* Era / Campaign Selector */}
       <section className="stack-sm">
         <div className="flex-between">
-          <h2 style={{ fontSize: '1.1rem' }}>2. Mistborn Era of Play</h2>
-          <span className="text-xs text-muted">Shapes canon metals, cultures & gear</span>
+          <h2 style={{ fontSize: '1.1rem' }}>
+            2. {isStormlight ? 'Stormlight Campaign Era' : 'Mistborn Era of Play'}
+          </h2>
+          <span className="text-xs text-muted">
+            {isStormlight
+              ? 'Sets Roshar timeline, Radiant & Singer campaign tone'
+              : 'Shapes canon metals, cultures & gear'}
+          </span>
         </div>
         <div className="grid-3">
-          {MISTBORN_ERAS.map((era) => {
+          {setting.eras.map((era) => {
             const selected = character.era === era.id;
             return (
               <button
@@ -227,7 +160,7 @@ export function StepConceptEra({
                 id={`era-${era.id}`}
                 className="selectable-card"
                 data-selected={selected ? 'true' : 'false'}
-                onClick={() => onChange({ ...character, era: era.id as MistbornEra })}
+                onClick={() => onChange({ ...character, era: era.id as SettingEra })}
               >
                 <div className="flex-between" style={{ width: '100%', marginBottom: '0.3rem' }}>
                   <strong style={{ fontSize: '0.96rem' }}>{era.name}</strong>
@@ -248,8 +181,8 @@ export function StepConceptEra({
           <div>
             <h2 style={{ fontSize: '1.1rem' }}>3. Starting Level (1 – 20)</h2>
             <p className="text-xs text-secondary">
-              Build a fresh Level 1 rookie OR jump straight into a Tier 2–4 veteran campaign — all
-              budgets scale automatically!
+              Build a fresh Level 1 rookie OR jump straight into a Tier 2–4 campaign — all attribute,
+              skill, health, and talent budgets scale automatically!
             </p>
           </div>
           <div className="stepper-controls">
@@ -323,7 +256,11 @@ export function StepConceptEra({
               id="char-name"
               type="text"
               className="input"
-              placeholder="e.g., Kelsier, Waxillium, Vin, Colette Demoux..."
+              placeholder={
+                isStormlight
+                  ? 'e.g., Kaladin, Shallan, Adolin, Venli, Lift, Rlain...'
+                  : 'e.g., Kelsier, Waxillium, Vin, Colette Demoux...'
+              }
               value={character.name}
               onChange={(e) => onChange({ ...character, name: e.target.value })}
             />
@@ -362,7 +299,11 @@ export function StepConceptEra({
               id="char-concept"
               type="text"
               className="input"
-              placeholder="e.g., Skaa Coinshot courier escaping House Venture"
+              placeholder={
+                isStormlight
+                  ? 'e.g., Alethi spearman protecting bridge crews on the Shattered Plains'
+                  : 'e.g., Skaa Coinshot courier escaping House Venture'
+              }
               value={character.concept}
               onChange={(e) => onChange({ ...character, concept: e.target.value })}
             />
@@ -375,13 +316,15 @@ export function StepConceptEra({
         <div className="flex-between">
           <div className="flex-row">
             <Wand2 size={17} className="text-brass" />
-            <h2 style={{ fontSize: '1.1rem' }}>Optional: Jump-Start with an Iconic Archetype</h2>
+            <h2 style={{ fontSize: '1.1rem' }}>
+              Optional: Jump-Start with a {setting.name} Archetype
+            </h2>
           </div>
           <span className="text-xs text-muted">Pre-fills a playable build you can freely tweak!</span>
         </div>
 
         <div className="grid-2">
-          {MISTBORN_QUICK_ARCHETYPES.map((arch) => (
+          {setting.quickArchetypes.map((arch) => (
             <button
               key={arch.id}
               type="button"
@@ -393,7 +336,13 @@ export function StepConceptEra({
                 <strong style={{ fontSize: '0.96rem' }}>{arch.name}</strong>
                 <span className="tag tag-brass">
                   <Sparkles size={11} />
-                  {arch.era === 'era1' ? 'Era 1' : 'Era 2'}
+                  {arch.era === 'era1'
+                    ? 'Era 1'
+                    : arch.era === 'era2'
+                    ? 'Era 2'
+                    : arch.era === 'war_of_reckoning'
+                    ? 'Shattered Plains'
+                    : 'True Desolation'}
                 </span>
               </div>
               <span className="text-xs text-brass" style={{ fontWeight: 600 }}>

@@ -12,6 +12,7 @@ import {
 } from '@/rules/settings/mistborn/equipment';
 import { MISTBORN_METALS } from '@/rules/settings/mistborn/metals';
 import type { StartingKitDefinition } from '@/rules/settings/types';
+import { StepStormlightEquipment } from './StepStormlightEquipment';
 
 function makeItemId(prefix: string): string {
   return `${prefix}_${nanoid(8)}`;
@@ -28,6 +29,10 @@ export function StepEquipment({
   const [spikeMetal, setSpikeMetal] = useState<MetalId>('pewter');
   const [spikePower, setSpikePower] = useState('Allomantic Pewter (Thug)');
   const [medallionMetal, setMedallionMetal] = useState<MetalId>('iron');
+
+  if (character.settingId === 'stormlight') {
+    return <StepStormlightEquipment character={character} onChange={onChange} />;
+  }
 
   const isEra1 = character.era === 'era1';
 
@@ -358,7 +363,9 @@ export function StepEquipment({
         {shopTab === 'weapons' && (
           <div className="grid-2">
             {SCADRIAL_WEAPONS.filter(
-              (w) => character.era === 'custom' || w.eras.includes(character.era)
+              (w) =>
+                character.era === 'custom' ||
+                (w.eras as string[]).includes(character.era)
             ).map((w) => (
               <div key={w.name} className="panel-recessed flex-between" style={{ alignItems: 'flex-start' }}>
                 <div className="stack-xs" style={{ flex: 1 }}>
@@ -383,7 +390,9 @@ export function StepEquipment({
         {shopTab === 'armor' && (
           <div className="grid-2">
             {SCADRIAL_ARMOR.filter(
-              (a) => character.era === 'custom' || a.eras.includes(character.era)
+              (a) =>
+                character.era === 'custom' ||
+                (a.eras as string[]).includes(character.era)
             ).map((a) => (
               <div key={a.name} className="panel-recessed flex-between" style={{ alignItems: 'flex-start' }}>
                 <div className="stack-xs" style={{ flex: 1 }}>
@@ -408,7 +417,9 @@ export function StepEquipment({
         {shopTab === 'gear' && (
           <div className="grid-2">
             {SCADRIAL_GEAR_SHOP.filter(
-              (g) => character.era === 'custom' || g.eras.includes(character.era)
+              (g) =>
+                character.era === 'custom' ||
+                (g.eras as string[]).includes(character.era)
             ).map((g) => (
               <div key={g.name} className="panel-recessed flex-between">
                 <div className="stack-xs" style={{ flex: 1 }}>
